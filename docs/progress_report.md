@@ -263,23 +263,17 @@ All five methods are done:
 
 ### What is running now
 
-Training seeds 2 and 3 of dpo3 and of the correctness-only writer, and
-seed 2 of the Radon writer, on the original testbed are done (finding 35).
-The second training round, its seeds 43 and 44 and the 32-sample prompted
-control are done (findings 32 to 34), as are the third training seed of D
-(finding 31), the foresight gates, which all failed (finding 30), and the
-prompted control on all 10 eval tasks (finding 29).
+Training seeds 2 and 3 of every trained writer on the original testbed
+are done (finding 35). The second training round, its seeds 43 and 44 and
+the 32-sample prompted control are done (findings 32 to 34), as are the
+third training seed of D (finding 31), the foresight gates, which all
+failed (finding 30), and the prompted control on all 10 eval tasks
+(finding 29).
 
-**Training seeds of the original testbed** (`/home/pc/run_seeds.sh`, unit
-`seeds`, resumed at 08:07 on 11-25). The proposal asks for three training seeds per
-trained method. Seeds 2 and 3 of our DPO writer (dpo3), the
-correctness-only writer and the Radon writer, each trained on the same
-data with the same settings, served like the others and put through the
-full eval collection (`configs/rtx5070_eval_dpo3_s2.yaml` and so on),
-about 23 hours each. Both seeds of dpo3 and of the correctness-only
-writer and Radon's seed 2 are done; Radon's seed 3, the last, started
-training at 04:18 on 11-28. The script skips finished work, so it can be paused between
-writers for other runs.
+**Second editor on the history suite** (`/home/pc/run_dsc.sh`, unit `dsc`,
+planned in "Second editor" below). DeepSeek-Coder-V2-Lite edits the stored
+programs of the base writer, the prompted writer and both trained writers'
+three seeds: a usability check on the dev tasks first, then eight evals.
 
 ### Words used in the rest of this report
 
@@ -392,7 +386,7 @@ paired bootstrap over the 16 tasks:
 | Static ranking | −0.08 (−0.23 to +0.08) | +0 pts (−6 to +8) | −3 pts (−8 to +1) | −8 pts (−18 to +1) |
 | Correctness-only | +0.05 (−0.09 to +0.22) | +5 pts (+1 to +10) | −1 pt (−7 to +6) | +8 pts (+1 to +15) |
 
-![Each method's difference from the original writer in changes done before the first failure and in samples passing the initial tests, with 95% intervals](../harness/results/figures/methods.png)
+![Each method's difference from the original writer in changes done before the first failure and in samples passing the initial tests, with 95% intervals (trained writers: seed 42), and the estimates of training seeds 2 and 3 as open marks](../harness/results/figures/methods.png)
 
 Against ours (dpo3), same measures in the same order:
 
@@ -1533,6 +1527,60 @@ results are in `harness/results/hist2_eval.md`.
   the base writer (−0.19, −0.38 to −0.04; −0.22, −0.40 to −0.07), from the
   lower pass rate.
 
+### Original-testbed seeds: Radon seed 3 and the summary (2026-11-28)
+
+- Trained at 04:18 on 11-28 (reward accuracy 1.00, margin 0.42); run
+  20261128T130659Z-e080b0, 05:06 to 23:52 on 11-28, 888 editing steps, no
+  infrastructure errors. `harness/results/radon_eval.md` ("Third training
+  seed"). This ends `run_seeds.sh`.
+- None of its 16 seat_reservation samples passes (15 tasks). Against the
+  base writer: −0.08 (−0.21 to +0.05); per sample −0.17 (−0.36 to −0.01).
+  Pass rate 134 of 256 (base 148).
+- Over three seeds per method (after the results; tasks where any writer
+  has no edited program drop out of the first measure):
+
+  | Comparison | Changes before first failure | Per writer sample |
+  |---|---|---|
+  | Maintainability prompt − base | +0.00 (−0.10 to +0.10), 16 tasks | −0.02 (−0.11 to +0.06) |
+  | dpo3 − base | +0.03 (−0.06 to +0.14), 16 tasks | +0.06 (−0.04 to +0.17) |
+  | Correctness-only − base | +0.04 (−0.07 to +0.18), 15 tasks | +0.07 (−0.02 to +0.18) |
+  | Radon − base | −0.04 (−0.13 to +0.04), 14 tasks | −0.19 (−0.37 to −0.06) |
+  | Correctness-only − dpo3 | +0.03 (−0.03 to +0.08), 15 tasks | +0.01 (−0.07 to +0.12) |
+  | Radon − dpo3 | −0.06 (−0.23 to +0.07), 14 tasks | −0.25 (−0.48 to −0.07) |
+
+- `scripts/report_figures.py` now draws seeds 2 and 3 of each trained
+  writer on the methods figure as open marks.
+
+### Second editor (2026-11-29, planned before the run)
+
+- **Why.** Every result so far uses one editor, Qwen2.5-Coder-14B, from the
+  same family as the writer. If the history-suite writers' programs are
+  easier to change only for that editor, the result says little about
+  programs being easier to change in general. This is the task list's
+  "Second editor" item.
+- **Editor.** DeepSeek-Coder-V2-Lite-Instruct (16B mixture of experts,
+  `deepseek-coder-v2:16b` in Ollama, 4-bit, 8k context). It was not used
+  for any training, pair or choice. Everything else is as in
+  `rtx5070_hist2_eval.yaml`: the editor prompt, 5 turns, one trial per
+  sequence, the eval tasks' files from before c066f99. The writers'
+  samples are the stored ones, so only the editing is new
+  (`configs/rtx5070_hist2_*_dsc.yaml`, `/home/pc/run_dsc.sh`).
+- **Usability check (dev tasks, base writer's stored programs).** The 14B
+  editor gets the first change done in 46% of the 48 trials. If the second
+  editor gets it done in fewer than 23% (half), it is too weak for this
+  testbed: stop and report, without the eval.
+- **Writers.** Base, prompted (16 samples), D seeds 42, 43 and 44, second
+  round seeds 42, 43 and 44.
+- **Comparisons, all with the second editor, fixed now:**
+  1. Second round (three seeds, mean per task as in
+     `hist2_seed_pool.py`) − base, changes done before the first failure
+     on programs that pass: does the gain carry over to another editor?
+  2. D (three seeds) − base, same measure.
+  3. Second round (three seeds) − prompted, on programs that pass and per
+     writer sample.
+- Every writer's comparison with the base writer and the 14B editor's
+  numbers for the same writers are reported alongside, whatever they show.
+
 ## Findings so far
 
 1. **No method changes how far the editor gets.** The five methods are
@@ -1793,10 +1841,10 @@ results are in `harness/results/hist2_eval.md`.
     initial checks 4 to 6 points more often. The correctness-only writer's
     seeds give +0.05, +0.10 and −0.01 (+0.04 over seeds, −0.07 to +0.18),
     and over three seeds each it and our writer still cannot be told apart
-    (+0.03, −0.03 to +0.08). The Radon writer's seed 2 is level with the
-    base writer on programs that pass (+0.00; seed 42 −0.08), but per
-    writer sample both its seeds do worse (about −0.2), because fewer of
-    their samples pass.
+    (+0.03, −0.03 to +0.08). The Radon writer's seeds give −0.08, +0.00
+    and −0.08 on programs that pass (−0.04 over seeds, −0.13 to +0.04), but
+    per writer sample every seed does worse than the base writer (−0.19
+    over seeds, −0.37 to −0.06), because fewer of its samples pass.
 
 - **Testbed (the main question):** the diagnostics say the current tasks
   cannot show an effect, because the editor's randomness swamps the
@@ -1813,8 +1861,7 @@ results are in `harness/results/hist2_eval.md`.
   usable pair) proposes concrete test checks for such a pilot.
 - **Seeds and training settings:** the proposal asks for several seeds
   for our writer. On the original testbed, dpo3 has seeds 42, 2 and 3
-  and sft seeds 42, 2 and 3, and radon seeds 42 and 2 (finding 35); radon
-  seed 3 is running.
+  and sft and radon seeds 42, 2 and 3 (finding 35).
   On the history
   suite, D and the second round have three seeds
   each (findings 28, 31 and 33).

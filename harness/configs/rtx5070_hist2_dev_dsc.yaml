@@ -1,0 +1,10 @@
+# The history-suite dev tasks with a second editor, DeepSeek-Coder-V2-Lite
+# (16B mixture of experts, `ollama pull deepseek-coder-v2:16b`, served with an
+# 8k context as deepseek-coder-v2-16b-ctx8k), on the base writer's stored
+# samples. Its usability check (docs/progress_report.md, "Second editor",
+# 2026-11-29). Everything but the editor model is as in rtx5070_hist2_dev.yaml.
+extends: rtx5070_hist2_dev.yaml
+name: rtx5070-hist2-dev-dsc
+editor:
+  backend:
+    model: deepseek-coder-v2-16b-ctx8k

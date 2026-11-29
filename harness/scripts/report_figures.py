@@ -5,7 +5,8 @@ Writes a PNG and an SVG of each figure to harness/results/figures/:
 - methods: each writer against the base writer on the 16 eval tasks, the
   difference in changes done before the first failure and in how often
   its samples pass the initial checks, with paired task-bootstrap 95%
-  intervals (as `scripts/eval_compare.py`).
+  intervals (as `scripts/eval_compare.py`), and the estimates of the
+  trained writers' training seeds 2 and 3 as open marks.
 - variance: how the variance of one trial's score within a task splits
   into the program, the program on that sequence and the trial (the
   editor's randomness), for the base writer's train, dev and eval
@@ -51,6 +52,16 @@ WRITERS = {
     "Static ranking (Radon)": "configs/rtx5070_eval_radon.yaml",
     "Correctness-only fine-tuning": "configs/rtx5070_eval_sft.yaml",
     "DPO on editing outcomes (dpo3)": "configs/rtx5070_eval_dpo3.yaml",
+}
+# Training seeds 2 and 3 of the trained writers, drawn as small open marks
+# on their writer's row (the row's dot and interval are seed 42).
+SEEDS = {
+    label: [f"configs/rtx5070_eval_{name}_s{s}.yaml" for s in (2, 3)]
+    for label, name in (
+        ("Static ranking (Radon)", "radon"),
+        ("Correctness-only fine-tuning", "sft"),
+        ("DPO on editing outcomes (dpo3)", "dpo3"),
+    )
 }
 # The reference palette's light steps (first three categorical slots, which
 # pass the colour-blindness checks for every pair) and its neutral inks.
@@ -135,10 +146,23 @@ def methods_figure(writers, out, n, seed):
         1, 2, figsize=(10, 0.6 * len(rows) + 1.4), sharey=True, gridspec_kw={"wspace": 0.3}
     )
     ys = list(range(len(rows)))[::-1]
-    for y, (_, r) in zip(ys, rows, strict=True):
-        dot(left, y, *r["mean"], BLUE, text=f"{r['other']:.2f} vs {r['base']:.2f}")
+    seeds_drawn = False
+    first = "Estimate and 95% interval (trained writers: seed 42)"
+    for y, (label, r) in zip(ys, rows, strict=True):
+        dot(left, y, *r["mean"], BLUE, text=f"{r['other']:.2f} vs {r['base']:.2f}",
+            label=first if y == ys[0] else None)  # fmt: skip
         est, lo, hi = (100 * v for v in r["pass"])
         dot(right, y, est, lo, hi, BLUE, text=f"{est:+.0f}")
+        for path in SEEDS.get(label, []):
+            s = paired(base_cfg, load_config(path), n, seed)
+            for ax, x in ((left, s["mean"][0]), (right, 100 * s["pass"][0])):
+                legend = None if seeds_drawn or ax is right else "Training seeds 2 and 3"
+                ax.plot([x], [y], marker="o", markersize=6, markerfacecolor=SURFACE,
+                        markeredgecolor=INK_2, markeredgewidth=1.5, linestyle="none", zorder=4,
+                        label=legend)  # fmt: skip
+            seeds_drawn = True
+    if seeds_drawn:
+        left.legend(loc="upper left", bbox_to_anchor=(0, -0.32), ncol=2, frameon=False)
     for ax in (left, right):
         ax.axvline(0, color=INK_3, linewidth=1, zorder=1)
         ax.set_ylim(-0.6, len(rows) - 0.4)

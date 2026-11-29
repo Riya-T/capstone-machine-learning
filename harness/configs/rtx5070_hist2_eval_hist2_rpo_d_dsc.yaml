@@ -1,0 +1,8 @@
+# rtx5070_hist2_eval_hist2_rpo_d.yaml with the second editor, DeepSeek-Coder-V2-Lite
+# (docs/progress_report.md, "Second editor", 2026-11-29). The writer's samples
+# are the stored ones; only the editor model changes.
+extends: rtx5070_hist2_eval_hist2_rpo_d.yaml
+name: rtx5070-hist2-eval-hist2-rpo-d-dsc
+editor:
+  backend:
+    model: deepseek-coder-v2-16b-ctx8k

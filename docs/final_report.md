@@ -1,7 +1,7 @@
 # Training a Code Writer on Later-Edit Outcomes: A Controlled Study
 
-CMSC673 capstone, final report (draft of 2026-11-25). Results marked
-*pending* are still running; the rest are final.
+CMSC673 capstone, final report (draft of 2026-11-28). All results are
+final.
 
 ## Abstract
 
@@ -18,8 +18,8 @@ maintainability rankings, fine-tuning on correct programs only) changes
 how many changes the editor completes before its first failure: all
 five lie within 0.12 of each other (1.35 to 1.47 of 3), and every
 interval against the original writer includes 0. Two more training seeds
-of our writer give +0.06 and +0.00 (over its three seeds, +0.03, −0.06 to
-+0.14). Diagnostics explain
+of each trained method do not change this (over its three seeds, ours
+gives +0.03, −0.06 to +0.14). Diagnostics explain
 why: within a task, 95% of the variance of a trial's score is the
 editor's randomness and 4% the program, so a program's mean over its six
 trials has a reliability of 0.18. A label-noise control shows this noise
@@ -221,7 +221,7 @@ Differences from the original writer (95% intervals):
 | Static ranking | −0.08 (−0.23 to +0.08) | +0 pts (−6 to +8) | −3 pts (−8 to +1) | −8 pts (−18 to +1) |
 | Correctness-only | +0.05 (−0.09 to +0.22) | +5 pts (+1 to +10) | −1 pt (−7 to +6) | +8 pts (+1 to +15) |
 
-![Each method's difference from the original writer, with 95% intervals](../harness/results/figures/methods.png)
+![Each method's difference from the original writer, with 95% intervals (trained writers: seed 42), and the estimates of training seeds 2 and 3 as open marks](../harness/results/figures/methods.png)
 
 No method changes how far the editor gets. Our writer and the
 correctness-only writer cannot be told apart on any measure (main measure
@@ -269,15 +269,39 @@ measure and +0.01 (−0.07 to +0.12) per writer sample: the two still cannot
 be told apart, and the editing outcomes add nothing to training on the
 same programs.
 
-The Radon writer's second seed is level with the original writer on the
-planned measure: +0.00 (−0.11 to +0.15, 15 tasks: none of its
-auction_house samples passes; seed 42: −0.08). Again fewer of its samples
-pass (126 of 256, seed 42 128, original writer 148). Per writer sample,
-with a failing sample counted as 0 (after the results), both Radon seeds
-do worse than the original writer: −0.19 (−0.38 to −0.04) and −0.22
-(−0.40 to −0.07).
+The Radon writer, trained the same way with seeds 2 and 3:
 
-*Pending:* seed 3 of Radon, running.
+| Static ranking (Radon), against the original writer | Changes before first failure | First change works | Whole sequence works | Samples passing initial tests |
+|---|---|---|---|---|
+| Seed 42 | −0.08 (−0.23 to +0.08) | +0 pts (−6 to +8) | −3 pts (−8 to +1) | −8 pts (−18 to +1) |
+| Seed 2 (15 tasks) | +0.00 (−0.11 to +0.15) | +1 pt (−3 to +6) | −0 pts (−5 to +5) | −7 pts (−18 to +2) |
+| Seed 3 (15 tasks) | −0.08 (−0.21 to +0.05) | −2 pts (−8 to +4) | −2 pts (−7 to +3) | −5 pts (−16 to +5) |
+| Mean over the three seeds per task | −0.04 (−0.13 to +0.04) | | | |
+
+Seeds 2 and 3 have no passing program on one task each (auction_house and
+seat_reservation). Every Radon seed passes the initial tests less often
+(128, 126 and 134 of 256 samples, against 148).
+
+Over three training seeds per method, per task (computed after the
+results; a task drops out of the first measure when any writer in the
+comparison has no edited program there; per writer sample, a sample that
+fails the initial tests counts as 0):
+
+| Comparison | Changes before first failure | Per writer sample |
+|---|---|---|
+| Maintainability prompt − original writer | +0.00 (−0.10 to +0.10), 16 tasks | −0.02 (−0.11 to +0.06) |
+| Ours − original writer | +0.03 (−0.06 to +0.14), 16 tasks | +0.06 (−0.04 to +0.17) |
+| Correctness-only − original writer | +0.04 (−0.07 to +0.18), 15 tasks | +0.07 (−0.02 to +0.18) |
+| Static ranking − original writer | −0.04 (−0.13 to +0.04), 14 tasks | −0.19 (−0.37 to −0.06) |
+| Correctness-only − ours | +0.03 (−0.03 to +0.08), 15 tasks | +0.01 (−0.07 to +0.12) |
+| Static ranking − ours | −0.06 (−0.23 to +0.07), 14 tasks | −0.25 (−0.48 to −0.07) |
+
+With three seeds each, the result of the single-seed comparison holds:
+no method changes how far the editor gets on the programs that pass, and
+ours cannot be told apart from correctness-only. The one difference with
+an interval clear of 0 is per writer sample, where the Radon writer does
+worse than the original writer and than ours, because fewer of its
+samples pass.
 
 ### 4.2 Comments
 
@@ -914,8 +938,9 @@ above 0.3.
   self-contained tasks.
 - **Seeds:** on the original testbed, three training seeds of our writer
   (+0.02, +0.06 and +0.00 against the original writer, no interval
-  excluding 0), three of the correctness-only writer and so far two of the
-  Radon writer, with the third running.
+  excluding 0) and three of each trained baseline; the means over seeds
+  were computed after the results, and the task bootstrap does not include
+  seed-to-seed variation.
   Three on the history suite, whose gains range from +0.24 to +0.45.
 - **Selection:** up to 8 passing programs per task are edited, rather
   than a single unselected attempt.
@@ -944,7 +969,8 @@ above 0.3.
 
 We implemented training a code writer on later-edit outcomes end to end.
 On the original testbed, against four matched controls on held-out tasks,
-none of the five writers changes how far a fixed editor gets. The editing
+none of the five writers changes how far a fixed editor gets, with three
+training seeds for each trained method. The editing
 labels there are 95% editor randomness. A label-noise control with a known
 learnable signal shows that noise of this kind and size would not by
 itself stop DPO when every pair is used, yet with every pair the editing

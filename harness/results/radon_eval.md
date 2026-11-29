@@ -195,6 +195,68 @@ On the programs that pass, the Radon writer and the base writer cannot be
 told apart. Per writer sample it does worse, with both seeds, because
 fewer of its samples pass.
 
+## Third training seed
+
+`radon_s3` is the Radon writer trained again with `--seed 3`
+(`configs/rtx5070_eval_radon_s3.yaml`, run 20261128T130659Z-e080b0, 05:06
+to 23:52 on 11-28, 888 editing steps, no infrastructure errors). Its
+training ends with reward accuracy 1.00 and a reward margin of 0.42.
+
+None of its 16 seat_reservation samples passes the initial checks, so that
+task drops out of the comparisons below (15 tasks; the base writer's mean
+on them is 1.45).
+
+Per task, base writer → Radon seed 3:
+
+| Task | Initial pass | Changes done before first failure | First change works | Whole sequence works |
+|---|---|---|---|---|
+| aging_inventory | 9/16 → 14/16 | 0.55 → 0.56 | 38% → 42% | 0% → 0% |
+| auction_house | 6/16 → 3/16 | 2.31 → 1.67 | 83% → 61% | 64% → 44% |
+| document_versions | 16/16 → 15/16 | 1.73 → 1.52 | 85% → 77% | 12% → 8% |
+| elevator_dispatch | 9/16 → 8/16 | 0.79 → 0.81 | 44% → 44% | 2% → 4% |
+| light_grid | 14/16 → 4/16 | 1.98 → 1.79 | 79% → 71% | 50% → 50% |
+| locker_room | 8/16 → 11/16 | 2.25 → 2.12 | 85% → 77% | 67% → 67% |
+| meeting_rooms | 9/16 → 11/16 | 1.31 → 1.19 | 71% → 77% | 23% → 15% |
+| race_telemetry | 5/16 → 5/16 | 1.20 → 0.77 | 67% → 47% | 13% → 13% |
+| rover_fleet | 6/16 → 2/16 | 0.78 → 1.33 | 33% → 58% | 19% → 33% |
+| scoreboard | 16/16 → 16/16 | 2.08 → 1.92 | 94% → 81% | 38% → 40% |
+| seat_reservation | 3/16 → 0/16 | 1.00 → – | 39% → – | 28% → – |
+| social_feed | 6/16 → 6/16 | 1.78 → 1.81 | 78% → 92% | 36% → 22% |
+| spending_alerts | 8/16 → 9/16 | 0.83 → 1.02 | 58% → 73% | 0% → 2% |
+| subscription_billing | 13/16 → 13/16 | 0.46 → 0.46 | 42% → 38% | 2% → 4% |
+| task_board | 5/16 → 1/16 | 2.07 → 2.17 | 87% → 83% | 37% → 50% |
+| time_clock | 15/16 → 16/16 | 1.69 → 1.44 | 81% → 75% | 29% → 12% |
+
+| Metric (15 tasks) | Base | Seed 3 | Seed 3 − base (95%) | Seed 3 − dpo3 seed 42 (95%) |
+|---|---:|---:|---|---|
+| Changes done before first failure | 1.45 | 1.37 | −0.08 (−0.21 to +0.05) | −0.11 (−0.37 to +0.12) |
+| First change works | 68% | 66% | −2 pts (−8 to +4) | −5 pts (−14 to +3) |
+| Whole sequence works | 26% | 24% | −2 pts (−7 to +3) | −2 pts (−9 to +6) |
+| Writer samples passing the initial checks | 60% | 56% | −5 pts (−16 to +5) | −12 pts (−22 to −3) |
+
+Like seed 42, the third seed is a little below the base writer, with an
+interval that includes 0. Six tasks go up, eight down and one stays the
+same; the largest gain is rover_fleet (+0.55 on 2 programs), the largest
+drops auction_house (−0.64) and race_telemetry (−0.43), the task every
+other trained writer gains on. On all 16 tasks 134 of 256 samples pass
+(base 148), and light_grid again drops, to 4 of 16.
+
+Over the three seeds per task (after the results; tasks where any writer
+has no edited program drop out of the first measure):
+
+| Comparison | Changes done before first failure | Per writer sample |
+|---|---|---|
+| Radon seed 3 − base | −0.08 (−0.21 to +0.05), 15 tasks | −0.17 (−0.36 to −0.01), 16 tasks |
+| Radon (3 seeds) − base | −0.04 (−0.13 to +0.04), 14 tasks | −0.19 (−0.37 to −0.06), 16 tasks |
+| Radon (3 seeds) − dpo3 (3 seeds) | −0.06 (−0.23 to +0.07), 14 tasks | −0.25 (−0.48 to −0.07), 16 tasks |
+| Radon (3 seeds) − correctness-only (3 seeds) | −0.08 (−0.27 to +0.06), 14 tasks | −0.27 (−0.51 to −0.07), 16 tasks |
+
+With three seeds, training on Radon's ranking does not change how far the
+editor gets on the programs that pass. It does cost initial correctness,
+with every seed (128, 126 and 134 of 256 samples pass, against 148), so
+per writer sample it does worse than the base writer and than both
+writers trained on the writer's own passing programs.
+
 ## Reproduce
 
 From `harness/`, inside WSL, after building `writer-radon-ctx8k` from the

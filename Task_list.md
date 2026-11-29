@@ -76,8 +76,10 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   passes over the data, and DPO's beta. Learning rate done: 2e-5 over 5e-5
   (`harness/results/dpo2_dev.md`, `harness/results/dpo3_dev.md`); passes (2)
   and beta (0.1) not varied yet.
-- [ ] **Train our writer** — Later-edit training, with several random seeds.
-  One seed so far (dpo3, seed 42): `harness/results/dpo3_eval.md`.
+- [x] **Train our writer** — Later-edit training, with several random seeds.
+  Three seeds (dpo3 seeds 42, 2 and 3): `harness/results/dpo3_eval.md`; on
+  the history suite, three seeds each of D and the second round
+  (`harness/results/hist2_eval.md`).
 - [x] **Maintainability prompt** — Write the baseline prompt that asks for
   clean, maintainable code (otherwise identical to the normal prompt).
   `harness/prompts/writer_maintainable_v1.md`.
@@ -109,7 +111,7 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   See `harness/docs/evaluation-refinements.md` for commands and limitations.
 - [x] **Run all five methods** — Original model, maintainability prompt,
   correctness-only, static ranking and ours, on the held-out tasks with the
-  same editor and budget. All five done, one seed per trained method:
+  same editor and budget. All five done, three seeds per trained method:
   `harness/results/base_writer_eval.md`,
   `harness/results/maintainability_prompt_eval.md`,
   `harness/results/dpo3_eval.md`, `harness/results/radon_eval.md`,
@@ -133,7 +135,8 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   instead of 2, and from 1 repetition instead of 3, to see if the cheaper
   signal works as well.
 - [ ] **Second editor (stretch goal)** — Evaluate with a different, non-Qwen
-  editor.
+  editor. Running on the history suite with DeepSeek-Coder-V2-Lite (plan in
+  `docs/progress_report.md`, "Second editor").
 - [x] **Diagnostics** — Headroom, label stability, variance of trial scores,
   dpo3's implicit reward on held-out pairs and the features of winners
   (`scripts/diagnostics.py`, `scripts/implicit_reward.py`,
@@ -169,5 +172,5 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   (`.github/workflows/tests.yml`).
 - [ ] **Release the adapters** — Publish the trained writer's adapters.
 - [ ] **Final report** — Research question, methods, results and limitations.
-  Draft: `docs/final_report.md` (pending: dpo_all's eval and the seeds).
+  Draft: `docs/final_report.md`.
 - [ ] **Final presentation**
