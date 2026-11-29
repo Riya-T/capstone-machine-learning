@@ -31,6 +31,13 @@ the next run.
   matters is the agreement on pairs the 0-3 score ties: 50% means the extra
   detail is noise. Intervals resample the tasks.
 
+`gap-sweep` chooses the partial-credit gap for training pairs. It builds
+pairs from one rep (the training rep) at several gaps and checks each
+pair's order against another rep's 0-3 score, which no pair uses, for two
+designs: override (partial credit decides every pair, scorer rule
+partial_credit) and tie-break (the 0-3 pairs stay; partial credit only
+orders their ties, scorer.tiebreak). It needs 2+ reps.
+
 Programs are those the scorer uses (passing, up to tasks.max_programs);
 a program with an unresolved trial (infra error, unfinished, or a step
 without counts) is left out of everything and counted.
@@ -40,6 +47,8 @@ scripts/partial_credit_nexus.sbatch):
     uv run python scripts/partial_credit.py backfill --config configs/nexus_hist2_eval_maintain.yaml
     uv run python scripts/partial_credit.py analyze --config configs/nexus_hist2_eval_maintain.yaml
     uv run python scripts/partial_credit.py analyze --config CONFIG --existing-weight 3 --out F.md
+    uv run python scripts/partial_credit.py gap-sweep \
+        --config configs/nexus_hist_train_hints2_aggregate.yaml   # the training pairs' rule
 """
 
 from __future__ import annotations
@@ -420,6 +429,99 @@ def analyze(cfg, weight: float, bootstrap: int, seed: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+# --- gap sweep --------------------------------------------------------------------
+
+SWEEP_GAPS = (1.0, 0.75, 0.5, 0.25, 0.1)
+
+
+def sweep_pairs(scored, train_rep: int, check_rep: int) -> list[tuple[int, float, int]]:
+    """Every pair of a task's programs: its 0-3 and partial-credit gaps on
+    the training rep (summed over sequences, as the aggregate rule does), and
+    the sign of its 0-3 gap on the check rep."""
+
+    def gap(a, b, seqs, rep: int, i: int) -> float:
+        return sum(a.trials[(s, rep)][i] - b.trials[(s, rep)][i] for s in seqs)
+
+    out = []
+    for progs in scored.values():
+        seqs = sorted({s for s, _ in progs[0].trials})
+        for a, b in combinations(progs, 2):
+            out.append((gap(a, b, seqs, train_rep, 0), gap(a, b, seqs, train_rep, 1),
+                        sign(gap(a, b, seqs, check_rep, 0))))  # fmt: skip
+    return out
+
+
+def tally(chosen: list[tuple[int, int, bool]]) -> dict:
+    """Counts for (predicted order, check order, from a 0-3 tie) per pair."""
+    out = Counter(pairs=len(chosen))
+    for predicted, check, new in chosen:
+        v = verdict(predicted, check)
+        out[v] += 1
+        if new:
+            out["new"] += 1
+            out[f"new {v}"] += 1
+    return out
+
+
+def gap_sweep(scored, train_rep: int, check_rep: int, coarse_gap: int, gaps=SWEEP_GAPS) -> list:
+    """(design, gap, counts) rows: the 0-3 pairs, then for each gap the two
+    ways of using partial credit. override: partial credit decides every
+    pair, so it can drop or shrink pairs the 0-3 score decides; tie-break:
+    the 0-3 pairs stay as they are and partial credit only orders its ties."""
+    pairs = sweep_pairs(scored, train_rep, check_rep)
+    coarse = [(sign(c), t, False) for c, _, t in pairs if abs(c) >= coarse_gap]
+    rows = [("0-3 score", coarse_gap, tally(coarse))]
+    for g in gaps:
+        fine = [(c, f, t) for c, f, t in pairs if abs(f) >= g - EPS and abs(f) > EPS]
+        override = tally([(sign(f), t, c == 0) for c, f, t in fine])
+        override["coarse kept"] = sum(1 for c, _, _ in fine if abs(c) >= coarse_gap)
+        override["coarse dropped"] = len(coarse) - override["coarse kept"]
+        override["coarse reversed"] = sum(1 for c, f, _ in fine if c and sign(f) != sign(c))
+        ties = [(sign(f), t, True) for c, f, t in fine if c == 0]
+        rows += [("override", g, override), ("tie-break", g, tally(coarse + ties))]
+    return rows
+
+
+def gap_sweep_report(cfg, weight: float, train_rep: int, check_rep: int) -> str:
+    programs, _, lengths = load_steps(cfg)
+    scored, left_out = score_programs(programs, lengths, weight, "mean")
+    n = sum(len(p) for p in scored.values())
+    rows = gap_sweep(scored, train_rep, check_rep, cfg.scorer.min_step_gap)
+
+    def share(c: Counter, prefix: str = "") -> str:
+        a, d = c[f"{prefix}agree"], c[f"{prefix}disagree"]
+        return f"{a} / {d} ({a / (a + d):.0%})" if a + d else "-"
+
+    lines = [
+        f"# Gap sweep: {cfg.name}",
+        "",
+        f"Training pairs from rep {train_rep} (aggregate rule, min step gap "
+        f"{cfg.scorer.min_step_gap}), checked against rep {check_rep}'s 0-3 score, "
+        f"which no pair uses. Partial credit: mean form, existing tests x{weight:g}. "
+        f"{n} programs on {len(scored)} tasks"
+        + (f"; left out: {dict(left_out)}" if left_out else "") + ".",
+        "",
+        "Agree / disagree count pairs whose order rep "
+        f"{check_rep} confirms or contradicts; rep {check_rep} ties are left out.",
+        "",
+        "| Design | Gap | Pairs | 0-3 pairs kept | 0-3 pairs dropped | From 0-3 ties "
+        "| Agree / disagree (all) | Agree / disagree (from ties) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]  # fmt: skip
+    for design, g, c in rows:
+        if design == "0-3 score":
+            kept, dropped = c["pairs"], 0
+        elif design == "override":
+            kept, dropped = c["coarse kept"], c["coarse dropped"]
+        else:
+            kept, dropped = c["pairs"] - c["new"], 0
+        lines.append(f"| {design} | {g:g} | {c['pairs']} | {kept} | {dropped} | {c['new']} | "
+                     f"{share(c)} | {share(c, 'new ')} |")  # fmt: skip
+    reversed_ = max(c["coarse reversed"] for d, _, c in rows if d == "override")
+    lines += ["", f"Override pairs that reverse a 0-3 order: at most {reversed_}."]
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -433,12 +535,21 @@ def main() -> None:
     a.add_argument("--bootstrap", type=int, default=2000)
     a.add_argument("--seed", type=int, default=20261120)
     a.add_argument("--out", type=Path)
+    g = sub.add_parser("gap-sweep", help="training pairs by gap, checked on a held-out rep")
+    g.add_argument("--config", required=True)
+    g.add_argument("--existing-weight", type=float, default=2.0)
+    g.add_argument("--train-rep", type=int, default=0)
+    g.add_argument("--check-rep", type=int, default=1)
+    g.add_argument("--out", type=Path)
     args = parser.parse_args()
     cfg = load_config(Path(args.config))
     if args.command == "backfill":
         backfill(cfg, args.workers or cfg.execution.sandbox_workers)
         return
-    text = analyze(cfg, args.existing_weight, args.bootstrap, args.seed)
+    if args.command == "gap-sweep":
+        text = gap_sweep_report(cfg, args.existing_weight, args.train_rep, args.check_rep)
+    else:
+        text = analyze(cfg, args.existing_weight, args.bootstrap, args.seed)
     if args.out:
         args.out.write_text(text, encoding="utf-8")
     print(text)
