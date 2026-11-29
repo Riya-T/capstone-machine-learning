@@ -1,0 +1,19 @@
+# nexus_hist2_dev.yaml with the writer trained on the cluster on the coarse
+# pairs plus the ties broken by partial credit
+# (nexus_hist_train_hints2_tiebreak.yaml, 131 pairs) by DPO+NLL with D's
+# settings (nll weight 1, lr 3e-5, 3 epochs, beta 0.1). Built by
+# scripts/train_nexus.sbatch; see runs/writers/hist2_tiebreak_nexus/build.txt.
+#
+# Dev gate (HISTORY_SUITE.md, the rule D was chosen by): the writer goes to
+# the eval if its passing dev programs are at least two thirds of the base
+# writer's on the same tasks here (nexus_hist2_dev.yaml).
+#
+# Usage (from harness/, on the submission node):
+#     sbatch --time=04:00:00 \
+#         --export=ALL,OLLAMA_FLASH_ATTENTION=1,OLLAMA_KV_CACHE_TYPE=q8_0 \
+#         scripts/collect_nexus.sbatch configs/nexus_hist2_dev_tiebreak.yaml --until initial
+extends: nexus_hist2_dev.yaml
+name: nexus-hist2-dev-tiebreak
+writer:
+  backend:
+    model: writer-hist2_tiebreak_nexus-ctx8k
