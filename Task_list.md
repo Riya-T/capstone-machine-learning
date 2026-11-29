@@ -135,8 +135,9 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   instead of 2, and from 1 repetition instead of 3, to see if the cheaper
   signal works as well.
 - [ ] **Second editor (stretch goal)** — Evaluate with a different, non-Qwen
-  editor. Running on the history suite with DeepSeek-Coder-V2-Lite (plan in
-  `docs/progress_report.md`, "Second editor").
+  editor. DeepSeek-Coder-V2-Lite was too weak (12% of first changes against
+  the 23% rule); running on the history suite with Phi-4, then Gemma 3 12B
+  if Phi-4 is too weak (plan in `docs/progress_report.md`, "Second editor").
 - [x] **Diagnostics** — Headroom, label stability, variance of trial scores,
   dpo3's implicit reward on held-out pairs and the features of winners
   (`scripts/diagnostics.py`, `scripts/implicit_reward.py`,

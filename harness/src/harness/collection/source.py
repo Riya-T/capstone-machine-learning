@@ -30,7 +30,7 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..config import BackendConfig, ExperimentConfig, canonical
+from ..config import REPLY_FIXES, BackendConfig, ExperimentConfig, canonical
 from ..registry import Task
 from ..registry import prompt_version as prompt_version_of
 from .editor import PROTOCOL_VERSION as EDITOR_PROTOCOL_VERSION
@@ -59,6 +59,9 @@ def settings(cfg: ExperimentConfig) -> dict[str, Any]:
     machine-specific values. Prompt templates count by content."""
     base = cfg.base_dir
     editor = canonical(cfg.editor, base)
+    for key in REPLY_FIXES:
+        if not editor.get(key):  # off: keep the earlier hashes
+            editor.pop(key, None)
     editor.update(
         backend=_backend(cfg.editor.backend, base),
         prompt_template=_file_sha256(cfg.editor.prompt_template),

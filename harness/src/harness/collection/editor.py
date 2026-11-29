@@ -56,7 +56,13 @@ from ..models.outline import (
     show_requests,
     without_show_lines,
 )
-from ..models.parser import code_blocks, parse_program, prose_lines, render_program
+from ..models.parser import (
+    code_blocks,
+    label_single_block,
+    parse_program,
+    prose_lines,
+    render_program,
+)
 from ..models.patch import EditError, apply_edits, split_edits
 from ..registry import Program, Step, load_template
 from ..sandbox.evaluator import CategoryResult, Evaluator
@@ -246,6 +252,10 @@ class Editor:
                 reply = backend.generate(prompt)
             except BackendError as exc:
                 return finish("infra_error", str(exc), cause="backend_error")
+            if self.cfg.strip_leading_whitespace:
+                reply = reply.lstrip()
+            if self.cfg.label_single_block and len(allowed) == 1 and not self.functions:
+                reply = label_single_block(reply, allowed[0])
             turns += 1
             calls += 1
             usage = backend.last_usage
@@ -292,6 +302,8 @@ class Editor:
                     feedback = f"Your reply had no {unit} and no command. {self.text.reminder}"
                     note(f"reply had no {unit} and no command; nothing applied")
                 continue
+            if self.cfg.check_every_reply and not commands:
+                commands = {RUN_CHECKS}
 
             before = dict(files)
             files.update(changed)

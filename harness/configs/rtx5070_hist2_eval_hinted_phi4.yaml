@@ -1,0 +1,12 @@
+# rtx5070_hist2_eval_hinted.yaml with a second editor, Phi-4 (14B, Microsoft,
+# `ollama pull phi4:14b`, served with an 8k context as phi4-14b-ctx8k)
+# (docs/progress_report.md, "Second editor", 2026-11-29). The writer's samples
+# are the stored ones; only the editor model and its reply settings change.
+extends: rtx5070_hist2_eval_hinted.yaml
+name: rtx5070-hist2-eval-hinted-phi4
+editor:
+  strip_leading_whitespace: true
+  label_single_block: true
+  check_every_reply: true
+  backend:
+    model: phi4-14b-ctx8k

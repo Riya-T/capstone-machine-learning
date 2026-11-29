@@ -1,0 +1,13 @@
+# The history-suite dev tasks with a second editor, Gemma 3 12B (Google,
+# `ollama pull gemma3:12b`, served with an 8k context as gemma3-12b-ctx8k), on the base
+# writer's stored samples. Its usability check (docs/progress_report.md,
+# "Second editor", 2026-11-29). Everything but the editor model and its reply
+# settings is as in rtx5070_hist2_dev.yaml.
+extends: rtx5070_hist2_dev.yaml
+name: rtx5070-hist2-dev-gemma
+editor:
+  strip_leading_whitespace: true
+  label_single_block: true
+  check_every_reply: true
+  backend:
+    model: gemma3-12b-ctx8k

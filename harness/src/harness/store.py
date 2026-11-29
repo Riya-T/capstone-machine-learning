@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .collection.editor import PROTOCOL_VERSION as EDITOR_PROTOCOL_VERSION
-from .config import ExperimentConfig, canonical
+from .config import REPLY_FIXES, ExperimentConfig, canonical
 from .models.backends import CachedCall, usage_from_dict, usage_to_dict
 from .models.outline import PROTOCOL_VERSION as OUTLINE_PROTOCOL_VERSION
 from .models.patch import PROTOCOL_VERSION as PATCH_PROTOCOL_VERSION
@@ -129,8 +129,13 @@ def editor_cfg_hash(cfg: ExperimentConfig, image_id: str) -> str:
     after results were collected, and those keep their key. With
     search_replace, the edit rules' version (patch.PROTOCOL_VERSION) is in;
     with functions, the outline's (outline.PROTOCOL_VERSION).
+    The reply fixes (config.REPLY_FIXES) are left out when off, for the same
+    reason.
     """
     editor = _without(canonical(cfg.editor, cfg.base_dir), "reps")
+    for key in REPLY_FIXES:
+        if not editor.get(key):
+            editor.pop(key, None)
     if editor["edit_format"] == "whole_file":
         del editor["edit_format"]
     elif editor["edit_format"] == "functions":

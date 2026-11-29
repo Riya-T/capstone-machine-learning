@@ -270,10 +270,12 @@ third training seed of D (finding 31), the foresight gates, which all
 failed (finding 30), and the prompted control on all 10 eval tasks
 (finding 29).
 
-**Second editor on the history suite** (`/home/pc/run_dsc.sh`, unit `dsc`,
-planned in "Second editor" below). DeepSeek-Coder-V2-Lite edits the stored
-programs of the base writer, the prompted writer and both trained writers'
-three seeds: a usability check on the dev tasks first, then eight evals.
+**Second editor on the history suite** (`/home/pc/run_editors2.sh`, unit
+`editor2`, planned in "Second editor" below). DeepSeek-Coder-V2-Lite
+failed the usability check (12% against the 23% rule). Phi-4 now edits the
+stored programs of the base writer, the prompted writer and both trained
+writers' three seeds: a usability check on the dev tasks first, then eight
+evals; Gemma 3 12B only if Phi-4 fails the check.
 
 ### Words used in the rest of this report
 
@@ -1580,6 +1582,56 @@ results are in `harness/results/hist2_eval.md`.
      writer sample.
 - Every writer's comparison with the base writer and the 14B editor's
   numbers for the same writers are reported alongside, whatever they show.
+
+**First usability check: a reading bug, not the editor (2026-11-29).** The
+first run of the check gave 2% (1 of 48 first changes; 43 of 49 steps ran
+out of turns). The editor's replies were well formed, but every one of its
+227 replies starts with a space, and in 202 the space comes right before
+the opening fence (" ```python file=vault.py"). The harness reads a fence
+only at the start of a line, so none of these replies' code was applied
+and the RUN_CHECKS or DONE after it counted as code; the 6 steps that
+ended normally came from replies that started with a sentence. The
+earlier replies in the store (writers and the 14B editor) do this 63 times
+in 89,270. Fix: the editor setting
+`strip_leading_whitespace` removes the whitespace before a reply's first
+character. It is on only in the `_dsc` configs and is left out of the
+settings hashes when off, so no earlier result changes. The check is
+repeated with the same rule (23%) and nothing else changed; the first
+run's table is kept in `/home/pc/dsc_dev_unstripped.md`.
+
+**Repeated check: DeepSeek-Coder-V2-Lite is too weak (2026-11-29).** With
+its replies read, it gets the first change done in 12% of the 48 trials
+(choir_sections 31%, photo_albums 6%, seed_vault 0%), against 46% for the
+14B editor and the 23% rule. Its code is now applied and checked; 31 of
+54 steps still run out of turns while a public check fails. As planned,
+no eval with this editor.
+
+**Second attempt: Phi-4, then Gemma 3 (2026-11-29, planned before the
+run).** The question is still open, so the same plan runs with another
+editor outside the Qwen family that fits the 12 GB GPU.
+- **Editors.** Phi-4 (14.7B, Microsoft, `phi4:14b`, 4-bit, 8k context,
+  9.8 GB on the GPU). If it fails the usability check, Gemma 3 12B
+  (Google, `gemma3:12b`, 7.8 GB) with the same rule; if both fail, stop.
+  Neither was used for any training, pair or choice.
+- **What a probe showed.** On real first-turn prompts (12 replies, no
+  tests run), Phi-4 never writes the `file=` label (```python only) and
+  never sends RUN_CHECKS or DONE, even with the "files were applied"
+  reminder on the next turn; Gemma 3 sent a command in 2 of 11 replies.
+  The 14B editor left the command out in 2 of 6 first replies and sent
+  RUN_CHECKS on the next turn each time.
+- **Reply settings, on for both, off everywhere else and left out of the
+  settings hashes when off:** `strip_leading_whitespace`;
+  `label_single_block` (the editor may change one file, so a reply's only
+  unlabelled block is that file); `check_every_reply` (code sent without a
+  command is checked as if it ended with RUN_CHECKS). They change how a
+  reply is read, not what the editor sees or how it is scored, and they are
+  the same for every writer, so the comparisons between writers are fair.
+  The usability check against the 14B editor's 46% is a little easier with
+  them, since a reply without a command costs the 14B editor a turn.
+- **Everything else as planned above:** the 23% rule on the same dev
+  programs, the same 8 writers, the same three comparisons and the 14B
+  numbers alongside (`configs/rtx5070_hist2_*_phi4.yaml` and `_gemma.yaml`,
+  `/home/pc/run_editor2.sh`, results in `/home/pc/phi4_results.md`).
 
 ## Findings so far
 

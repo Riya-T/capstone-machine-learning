@@ -156,6 +156,50 @@ def test_files_with_done_are_applied_then_the_step_ends_without_checks(tmp_path)
     assert evaluator.calls == []
 
 
+def test_strip_leading_whitespace_reads_a_reply_that_starts_with_a_space(tmp_path):
+    # DeepSeek-Coder-V2 starts its replies with " ```python file=...".
+    reply = f" {render_program(dict(CONFLICT))}\nDONE\n"
+    cfg = editor_cfg(max_turns=1)
+    out = Editor(cfg, StubEvaluator()).edit(mock(tmp_path, [(FIRST, reply)]), V0, STEP)
+    assert (out.status, out.program) == ("budget_exhausted", V0)  # fence not read
+    cfg = dataclasses.replace(cfg, strip_leading_whitespace=True)
+    out = Editor(cfg, StubEvaluator()).edit(mock(tmp_path, [(FIRST, reply)]), V0, STEP)
+    assert (out.status, out.program, out.turns) == ("done", CONFLICT, 1)
+
+
+def test_label_single_block_reads_an_unlabeled_block_as_the_only_file(tmp_path):
+    # Phi-4 writes ```python without file=.
+    ((path, data),) = CONFLICT.items()
+    reply = f"Here it is.\n```python\n{data.decode()}```\nDONE\n"
+    cfg = editor_cfg(max_turns=1)
+    out = Editor(cfg, StubEvaluator()).edit(mock(tmp_path, [(FIRST, reply)]), V0, STEP)
+    assert (out.status, out.program) == ("budget_exhausted", V0)  # unlabeled_block
+    cfg = dataclasses.replace(cfg, label_single_block=True)
+    out = Editor(cfg, StubEvaluator()).edit(mock(tmp_path, [(FIRST, reply)]), V0, STEP)
+    assert (out.status, out.program, out.turns) == ("done", CONFLICT, 1)
+
+
+def test_check_every_reply_checks_code_sent_without_a_command(tmp_path):
+    reply = files_reply(CONFLICT, "")
+    cfg = editor_cfg(max_turns=1)
+    evaluator = StubEvaluator(passed=5, total=5)
+    out = Editor(cfg, evaluator).edit(mock(tmp_path, [(FIRST, reply)]), V0, STEP)
+    assert (out.status, out.reason, evaluator.calls) == ("budget_exhausted", "max_turns", [])
+    cfg = dataclasses.replace(cfg, check_every_reply=True)
+    out = Editor(cfg, evaluator).edit(mock(tmp_path, [(FIRST, reply)]), V0, STEP)
+    assert (out.status, out.reason, out.program, out.turns) == (
+        "done",
+        "checks_passed",
+        CONFLICT,
+        1,
+    )
+    assert len(evaluator.calls) == 1
+    # DONE still finishes without checks.
+    done = files_reply(CONFLICT, "DONE")
+    out = Editor(cfg, StubEvaluator()).edit(mock(tmp_path, [(FIRST, done)]), V0, STEP)
+    assert (out.status, out.reason) == ("done", "done")
+
+
 def test_files_without_a_command_are_applied_and_the_loop_continues(tmp_path):
     backend = mock(tmp_path, [(FIRST, files_reply(CONFLICT, "")), ("were applied", "DONE")])
     out = Editor(editor_cfg(), StubEvaluator()).edit(backend, V0, STEP)

@@ -151,6 +151,26 @@ def code_blocks(text: str) -> list[tuple[str, str]]:
         raise ValueError(exc.detail) from None
 
 
+_UNLABELED = {"", "python", "py", "python3"}
+
+
+def label_single_block(text: str, path: str) -> str:
+    """The text with its only fenced block labelled `python file=<path>`
+    when it has exactly one block and that block has no label (```python or
+    ```); otherwise the text unchanged. For an editor that may change one
+    file and leaves the label out."""
+    try:
+        blocks = _blocks(text)
+    except _Failure:
+        return text
+    if len(blocks) != 1 or blocks[0][1].lower() not in _UNLABELED:
+        return text
+    lines = text.split("\n")
+    ticks = _FENCE.match(lines[blocks[0][0] - 1].rstrip("\r")).group(1)
+    lines[blocks[0][0] - 1] = f"{ticks}python file={path}"
+    return "\n".join(lines)
+
+
 def _blocks(text: str, prose: list[str] | None = None) -> list[tuple[int, str, str]]:
     """(line number, info string, content) for every fenced block; lines
     outside blocks are appended to `prose` if given.

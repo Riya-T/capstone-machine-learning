@@ -18,7 +18,7 @@ import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from harness.config import BackendConfig, load_config
+from harness.config import REPLY_FIXES, BackendConfig, load_config
 from harness.models.backends import CachedBackend, MockBackend, Usage, derive_seed
 from harness.store import (
     Candidate,
@@ -135,6 +135,19 @@ def test_editor_key_leaves_out_the_default_edit_format(repo):
     assert patch != before[1]
     edit_config(repo, lambda d: d["editor"].update(edit_format="functions"))
     assert keys(repo)[1] not in (before[1], patch)
+
+
+def test_editor_key_leaves_out_the_reply_fixes_when_off(repo):
+    # Results collected before these settings existed keep their key.
+    before = keys(repo)
+    seen = {before[1]}
+    for key in REPLY_FIXES:
+        edit_config(repo, lambda d, key=key: d["editor"].update({key: False}))
+        assert keys(repo)[1] in seen
+        edit_config(repo, lambda d, key=key: d["editor"].update({key: True}))
+        assert keys(repo)[0] == before[0] and keys(repo)[2] == before[2]
+        assert keys(repo)[1] not in seen
+        seen.add(keys(repo)[1])
 
 
 def test_writer_key_leaves_out_empty_design_hints(repo):

@@ -4,5 +4,6 @@
 extends: rtx5070_hist2_eval_hinted.yaml
 name: rtx5070-hist2-eval-hinted-dsc
 editor:
+  strip_leading_whitespace: true
   backend:
     model: deepseek-coder-v2-16b-ctx8k

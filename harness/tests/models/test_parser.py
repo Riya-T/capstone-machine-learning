@@ -12,7 +12,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from harness.models.parser import ParseFailure, parse_program, prose_lines, render_program
+from harness.models.parser import (
+    ParseFailure,
+    label_single_block,
+    parse_program,
+    prose_lines,
+    render_program,
+)
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 ONE = ["records.py"]
@@ -192,3 +198,31 @@ def test_prose_after_an_unclosed_block_is_code():
 
 def test_render_adds_the_missing_final_newline():
     assert render_program({"a.py": b"x = 1"}) == "```python file=a.py\nx = 1\n```\n"
+
+
+@pytest.mark.parametrize("info", ["python", "", "py", "Python"])
+def test_label_single_block_labels_the_only_unlabeled_block(info):
+    text = f"Here it is:\n```{info}\nx = 1\n```\nRUN_CHECKS\n"
+    labelled = label_single_block(text, "a.py")
+    assert labelled == "Here it is:\n```python file=a.py\nx = 1\n```\nRUN_CHECKS\n"
+    assert parse_program(labelled, ["a.py"], require_all=False).files == {"a.py": b"x = 1\n"}
+    assert prose_lines(labelled) == ["Here it is:", "RUN_CHECKS", ""]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "```python\nx = 1\n```\n```python\ny = 2\n```\n",  # two blocks
+        "```python file=b.py\nx = 1\n```\n",  # already labelled
+        "```text\nx = 1\n```\n",  # another language
+        "```python\nx = 1\n",  # never closed
+        "no code at all\n",
+    ],
+)
+def test_label_single_block_leaves_everything_else_unchanged(text):
+    assert label_single_block(text, "a.py") == text
+
+
+def test_label_single_block_keeps_a_longer_fence():
+    text = "````python\n```\n````\n"
+    assert label_single_block(text, "a.py") == "````python file=a.py\n```\n````\n"

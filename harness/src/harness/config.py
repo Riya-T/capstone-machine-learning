@@ -183,6 +183,11 @@ class EditorBudget:
         _require_positive(self.wall_time_s, "wall_time_s")
 
 
+# Editor settings for other editors' reply habits (EditorConfig). Each is left
+# out of every key while off, so results from before they existed keep theirs.
+REPLY_FIXES = ("strip_leading_whitespace", "label_single_block", "check_every_reply")
+
+
 @dataclass(frozen=True)
 class EditorConfig:
     backend: BackendConfig
@@ -221,6 +226,21 @@ class EditorConfig:
     # must match. The default is left out of the editor key, so results
     # collected before this setting existed keep their key.
     edit_format: Literal["whole_file", "search_replace", "functions"] = "whole_file"
+    # Remove the whitespace before a reply's first character before reading
+    # it. DeepSeek-Coder-V2 starts every reply with a space (" ```python
+    # file=..."), and a fence must start its line, so its code and the
+    # commands after it were never read. Off by default and then left out of
+    # the editor key, so the Qwen editor's results keep their key.
+    strip_leading_whitespace: bool = False
+    # When the editor may change exactly one file, a reply whose only code
+    # block has no file= label (```python) counts as that file. Phi-4 leaves
+    # the label out. Off by default and then left out of the editor key.
+    label_single_block: bool = False
+    # A reply that sends code but no command is checked as if it ended with
+    # RUN_CHECKS. Phi-4 and Gemma 3 rarely send a command even when reminded;
+    # the Qwen editor sends RUN_CHECKS by the next turn. Off by default and
+    # then left out of the editor key.
+    check_every_reply: bool = False
 
     def __post_init__(self) -> None:
         _require_positive(self.reps, "reps")
