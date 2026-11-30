@@ -1,6 +1,6 @@
 # Training a Code Writer on Later-Edit Outcomes: A Controlled Study
 
-CMSC673 capstone, final report (draft of 2026-11-28). All results are
+CMSC673 capstone, final report (draft of 2026-11-30). All results are
 final.
 
 ## Abstract
@@ -54,7 +54,11 @@ level with the prompted writer on programs that pass (−0.11, −0.35 to
 +0.09). Per sample it is ahead (+0.18, +0.02 to +0.35), because twice as
 many of its samples pass. Against a prompted control with twice the
 samples, that lead is the same size but borderline (+0.17, +0.00 to
-+0.34). We release the pipeline,
++0.34). With an editor from another model family (Phi-4), in tests fixed
+beforehand, the gains over the original writer hold. Over three seeds the
+second round gains +0.68 (+0.40 to +1.06) and the first round +0.28 (+0.20
+to +0.37). The per-sample lead over the prompt is not confirmed (+0.14,
+−0.07 to +0.32). We release the pipeline,
 tasks, every preference pair, the diagnostics and the controls.
 
 ## 1. Introduction
@@ -94,7 +98,8 @@ Contributions:
    later changes. On it, a writer trained with DPO plus an NLL term on
    editing outcomes beats both the original writer and a matched
    correctness-only control on held-out tasks, with three training seeds,
-   at a measured cost in initial correctness.
+   at a measured cost in initial correctness. The gain holds with a second
+   editor from another model family.
 
 ## 2. Related work
 
@@ -140,7 +145,8 @@ the splits are documented in `harness/tasks/FAMILIES.md`.
   program, the request, summaries of its latest turns and the output of
   the public checks it last ran, and replies with complete new files and
   either RUN_CHECKS or DONE; at most 8 turns, 32,000 tokens and 600 s per
-  change. It never sees hidden tests.
+  change. It never sees hidden tests. §7.6 repeats the history-suite
+  eval with a second editor, Phi-4.
 - **Hardware:** one RTX 5070 (12 GB) under WSL2; sandboxed execution in
   Docker (1 CPU, 512 MB, no network, 60 s).
 - **Serving a trained writer:** the LoRA adapter is merged into the f16
@@ -858,6 +864,70 @@ controls. That beat the planned test against the 16-sample control, but
 against the 32-sample one the interval starts at 0, so the lead is
 borderline. It does not go beyond the prompt on programs that pass.
 
+### 7.6 A second editor
+
+Every result so far uses an editor from the writer's own model family. If
+the trained writers' programs were easier to change only for that editor,
+the result would be about suiting one model, not about code that is
+easier to change. So the history-suite eval was repeated with an editor
+from another family. The plan, a usability rule and three comparisons
+were fixed before each run.
+
+- **Choosing the editor.** The editor had to come from outside the Qwen
+  family and fit the GPU with an 8k context.
+  - It also had to pass a usability rule on the dev tasks: on the original
+    writer's dev programs, the first change must work in at least 23% of
+    the 48 trials, half the 14B editor's 46%.
+  - DeepSeek-Coder-V2-Lite (16B mixture of experts) got 12% and was
+    dropped.
+  - Phi-4 (14.7B, Microsoft, 4-bit) got 33%.
+  - Gemma 3 12B was next in line and was not needed.
+- **Reading its replies.** Phi-4 writes code blocks without the file label
+  and never sends RUN_CHECKS or DONE. Three settings, the same for every
+  writer, read such replies:
+  - leading whitespace is removed;
+  - a single unlabelled block counts as the one file the editor may
+    change;
+  - code sent without a command is checked.
+
+  They change how a reply is read, not what the editor sees or how a step
+  is scored.
+- **Everything else is as in §7.3 and §7.5:**
+  - the stored samples of the original writer, the prompted writer and
+    both trained writers' three seeds;
+  - the 10 eval tasks, with one trial per sequence.
+
+  On the original writer's eval programs, Phi-4 does about as well as the
+  14B editor (0.33 changes before the first failure against 0.28).
+
+| Over three seeds, fixed beforehand (95% interval) | Phi-4 | 14B editor, same programs |
+|---|---|---|
+| Second round − original writer | +0.68 (+0.40 to +1.06) | +0.54 (+0.32 to +0.77) |
+| First round − original writer | +0.28 (+0.20 to +0.37) | +0.34 (+0.17 to +0.53) |
+| Second round − prompted | +0.01 (−0.42 to +0.42) | −0.11 (−0.35 to +0.09) |
+| Second round − prompted, per writer sample | +0.14 (−0.07 to +0.32) | +0.18 (+0.02 to +0.35) |
+
+- **The gain carries over.** With Phi-4, every one of the six trained
+  writers' intervals against the original writer excludes 0:
+  - first round: +0.19, +0.41 and +0.39;
+  - second round: +0.45, +0.89 and +0.79.
+
+  Over seeds, the gains are about the same as with the 14B editor.
+- **The in-place programs carry it again** (computed after the results).
+  - With Phi-4, the trained writers' in-place programs score above the
+    original writer's (+0.39 to +1.03).
+  - Over the 418 programs both editors edited, a program's score under one
+    editor correlates with its score under the other at 0.45 within tasks
+    (0.30 to 0.58), and about as much within each design class.
+  - So the two editors largely agree on which programs are easy to change,
+    although each program has only two trials per editor.
+- **The comparison with the prompt does not change.** On programs that
+  pass, the second round is level with the prompt. Per writer sample it is
+  ahead by about as much as with the 14B editor, but the interval includes
+  0, so that lead is not confirmed. Phi-4 does better than the 14B editor
+  on copy programs (0.78 against 0.60 per task), which helps the prompted
+  writer, all of whose passing programs are copies.
+
 ## 8. Discussion
 
 **What the results say.** On the original testbed, preferences from
@@ -884,7 +954,10 @@ were needed beyond the original method. Plain DPO couldn't move the writer
 toward programs it would rarely write itself, and adding the NLL term
 could. Too much training made the writer adopt the preferred programs'
 style but lose correctness. The setting chosen on dev keeps most of it,
-but not all.
+but not all. The gain does not come from the editor sharing the writer's
+model family. Phi-4, from another company and never used in training,
+gets further on the trained writers' programs by about as much, and the
+two editors agree on which programs are easy (§7.6).
 
 What training adds beyond the worked example is narrower. On programs that
 pass, the original writer shown the example does at least as well (§7.3).
@@ -900,7 +973,7 @@ own plain-prompt samples (§7.5), with no example in its new pairs, did
 help. Over three seeds, its programs that pass reach the prompt's level,
 and per writer sample it is ahead of the prompt by about 0.17 changes:
 clear against the planned 16-sample control, borderline against one with
-twice the samples. So training on the editing outcomes of the writer's own
+twice the samples, and not confirmed with the second editor. So training on the editing outcomes of the writer's own
 programs probably adds something the example alone does not: the
 example's design benefit without most of its failing samples. It does not
 find a design better than the one we wrote.
@@ -934,8 +1007,11 @@ above 0.3.
 
 **Limitations.**
 
-- **Scope:** one writer, one editor and one hardware budget, with small
-  self-contained tasks.
+- **Scope:**
+  - one writer and one hardware budget, with small self-contained tasks;
+  - one editor on the original testbed;
+  - on the history suite, a second editor (Phi-4) that needed three
+    settings for how its replies are read.
 - **Seeds:** on the original testbed, three training seeds of our writer
   (+0.02, +0.06 and +0.00 against the original writer, no interval
   excluding 0) and three of each trained baseline; the means over seeds
@@ -962,8 +1038,8 @@ above 0.3.
   - a second training round at a setting that failed the dev rule (9 to
     12 passing dev programs, where the rule asks for 20);
   - a per-sample gain over the prompt that comes from the pass rate, not
-    from better programs, and whose interval starts at 0 against the
-    32-sample prompted control.
+    from better programs. Its interval starts at 0 against the 32-sample
+    prompted control and includes 0 with the second editor.
 
 ## 9. Conclusion
 
@@ -991,7 +1067,10 @@ own samples, drawn without the example, raises the gain to +0.56 to +0.64
 with three seeds. On programs that pass, that is level with the example,
 not beyond it. Per writer sample, it is ahead of the example, because
 twice as many of its samples pass, but against the larger control only
-borderline.
+borderline. An editor from another model family, never used in training,
+confirms the gains over the original writer (+0.68 and +0.28 over three
+seeds for the second and first rounds). It does not confirm the
+per-sample lead over the example.
 
 ## Reproducibility and artifacts
 
@@ -1002,7 +1081,7 @@ borderline.
 - Results pages: `harness/results/` (one per method, the comment
   ablation, `diagnostics.md` with every probe and control and their
   reproduce commands, `hist2_eval.md` for §7.1 to §7.3 and §7.5, `foresight.md`
-  for §7.4); figures in
+  for §7.4, `hist2_second_editor.md` for §7.6); figures in
   `harness/results/figures/` (`scripts/report_figures.py`).
 - The history suite: tasks and the record of every decision in
   `harness/tasks/HISTORY_SUITE.md`; its design probe in

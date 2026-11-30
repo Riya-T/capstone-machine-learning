@@ -270,12 +270,10 @@ third training seed of D (finding 31), the foresight gates, which all
 failed (finding 30), and the prompted control on all 10 eval tasks
 (finding 29).
 
-**Second editor on the history suite** (`/home/pc/run_editors2.sh`, unit
-`editor2`, planned in "Second editor" below). DeepSeek-Coder-V2-Lite
-failed the usability check (12% against the 23% rule). Phi-4 now edits the
-stored programs of the base writer, the prompted writer and both trained
-writers' three seeds: a usability check on the dev tasks first, then eight
-evals; Gemma 3 12B only if Phi-4 fails the check.
+The second editor on the history suite is done too (finding 36,
+`harness/results/hist2_second_editor.md`). DeepSeek-Coder-V2-Lite failed
+the usability check. Phi-4 passed it and edited all eight writers'
+programs, so Gemma 3 was not run.
 
 ### Words used in the rest of this report
 
@@ -1633,6 +1631,31 @@ editor outside the Qwen family that fits the 12 GB GPU.
   numbers alongside (`configs/rtx5070_hist2_*_phi4.yaml` and `_gemma.yaml`,
   `/home/pc/run_editor2.sh`, results in `/home/pc/phi4_results.md`).
 
+**Result: the gain carries over to Phi-4 (2026-11-30).** Phi-4 passed the
+usability check: the first change worked in 33% of trials (choir_sections
+44%, photo_albums 25%, seed_vault 31%). The eight evals ran from 08:23 on
+11-29 to 10:10 on 11-30, with no infrastructure errors. Details and runs
+are in `harness/results/hist2_second_editor.md`.
+
+| Over three seeds (fixed) | Phi-4 | 14B editor, same programs |
+|---|---|---|
+| 1. Second round − base, programs that pass | +0.68 (+0.40 to +1.06) | +0.54 (+0.32 to +0.77) |
+| 2. D − base, programs that pass | +0.28 (+0.20 to +0.37) | +0.34 (+0.17 to +0.53) |
+| 3. Second round − prompted, programs that pass | +0.01 (−0.42 to +0.42) | −0.11 (−0.35 to +0.09) |
+| 3. Second round − prompted, per writer sample | +0.14 (−0.07 to +0.32) | +0.18 (+0.02 to +0.35) |
+
+- **Every writer against the base writer.** With Phi-4, every trained
+  writer's interval excludes 0:
+  - D: +0.19, +0.41 and +0.39.
+  - Second round: +0.45, +0.89 and +0.79.
+  - Prompted: +0.68.
+- **Computed after the results:**
+  - The trained writers' in-place programs score above the base writer's
+    with Phi-4 too (+0.39 to +1.03).
+  - Over the 418 programs both editors edited, a program's score under one
+    editor correlates with its score under the other at 0.45 within tasks
+    (0.30 to 0.58).
+
 ## Findings so far
 
 1. **No method changes how far the editor gets.** The five methods are
@@ -1897,6 +1920,23 @@ editor outside the Qwen family that fits the 12 GB GPU.
     and −0.08 on programs that pass (−0.04 over seeds, −0.13 to +0.04), but
     per writer sample every seed does worse than the base writer (−0.19
     over seeds, −0.37 to −0.06), because fewer of its samples pass.
+36. **The history-suite gain holds with an editor from outside the
+    writer's family.** Phi-4 (Microsoft) was not used for any training,
+    pair or choice. In tests fixed beforehand, it gets further on the
+    trained writers' programs than on the base writer's:
+    - second round over seeds: +0.68 (+0.40 to +1.06), against +0.54 with
+      the 14B editor;
+    - D: +0.28 (+0.20 to +0.37), against +0.34.
+
+    Each of the six trained writers' intervals excludes 0. Against the
+    prompted writer, nothing changes on programs that pass (+0.01, −0.42 to
+    +0.42). Per sample the lead is about the same size (+0.14), but its
+    interval includes 0 (−0.07 to +0.32), so it is not confirmed. The two
+    editors agree on which programs are easy (within-task correlation
+    0.45), within each design class too. The first editor tried,
+    DeepSeek-Coder-V2-Lite, was too weak for the testbed (12% of first
+    changes against the 23% rule). Phi-4 needed three settings for how its
+    replies are read, the same for every writer.
 
 - **Testbed (the main question):** the diagnostics say the current tasks
   cannot show an effect, because the editor's randomness swamps the

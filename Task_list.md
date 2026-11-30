@@ -134,10 +134,12 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
 - [ ] **Shorter or fewer editing runs** — Train with pairs from 1 change
   instead of 2, and from 1 repetition instead of 3, to see if the cheaper
   signal works as well.
-- [ ] **Second editor (stretch goal)** — Evaluate with a different, non-Qwen
+- [x] **Second editor (stretch goal)** — Evaluate with a different, non-Qwen
   editor. DeepSeek-Coder-V2-Lite was too weak (12% of first changes against
-  the 23% rule); running on the history suite with Phi-4, then Gemma 3 12B
-  if Phi-4 is too weak (plan in `docs/progress_report.md`, "Second editor").
+  the 23% rule). Phi-4 passed (33%) and edited all eight history-suite
+  writers. The trained writers' gains over the base writer hold (second
+  round +0.68, D +0.28 over three seeds); the per-sample lead over the
+  prompt is not confirmed. `harness/results/hist2_second_editor.md`.
 - [x] **Diagnostics** — Headroom, label stability, variance of trial scores,
   dpo3's implicit reward on held-out pairs and the features of winners
   (`scripts/diagnostics.py`, `scripts/implicit_reward.py`,

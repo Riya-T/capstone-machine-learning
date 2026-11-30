@@ -14,8 +14,15 @@ results/hist2_eval.md.
 
 Usage (from harness/scripts, inside WSL):
     PYTHONPATH=. ../.venv/bin/python hist2_design_within.py
+    PYTHONPATH=. ../.venv/bin/python hist2_design_within.py --suffix _phi4
+
+--suffix reads the same writers edited by another editor (configs
+rtx5070_hist2_eval*_phi4.yaml, results/hist2_second_editor.md); writers
+without such a config are left out.
 """
 
+import argparse
+import os
 import random
 from collections import defaultdict
 
@@ -96,19 +103,25 @@ def compare(data, tasks, a, ka, b, kb, n=20000, seed=20261105):
 
 
 def main() -> None:
-    data = {w: class_scores(CONFIG.format(s)) for w, s in WRITERS.items()}
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--suffix", default="", help="editor suffix of the configs, e.g. _phi4")
+    args = parser.parse_args()
+    paths = {w: CONFIG.format(s + args.suffix) for w, s in WRITERS.items()}
+    writers = [w for w, p in paths.items() if os.path.exists(p)]
+    data = {w: class_scores(paths[w]) for w in writers}
     tasks = sorted({t for d in data.values() for t in d})
-    print("| Task | " + " | ".join(WRITERS) + " |")
-    print("|---|" + "---|" * len(WRITERS))
+    print("| Task | " + " | ".join(writers) + " |")
+    print("|---|" + "---|" * len(writers))
     for t in tasks:
         cells = [
             ", ".join(f"{k} {mean(v):.2f} ({len(v)})" for k, v in sorted(data[w][t].items())) or "-"
-            for w in WRITERS
+            for w in writers
         ]
         print(f"| {t} | " + " | ".join(cells) + " |")
     print()
-    for args in COMPARISONS:
-        print(compare(data, tasks, *args))
+    for a, ka, b, kb in COMPARISONS:
+        if a in data and b in data:
+            print(compare(data, tasks, a, ka, b, kb))
 
 
 if __name__ == "__main__":
