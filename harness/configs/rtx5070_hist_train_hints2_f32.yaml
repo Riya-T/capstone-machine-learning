@@ -1,0 +1,14 @@
+# A fresh draw of the history-suite train collection
+# (rtx5070_hist_train_hints2.yaml, the one setting D was trained on):
+# samples 32 to 47 of the same writer, prompt and example split instead of
+# 0 to 15 (writer.first_sample), so new programs and new editing trials.
+# Everything else is the same. For the fresh-collection replication of
+# setting D (docs/progress_report.md, "Fresh-collection replication",
+# 2026-11-30, planned before the run).
+#
+# Usage (from harness/, inside WSL):
+#     uv run python -m harness collect --config configs/rtx5070_hist_train_hints2_f32.yaml
+extends: rtx5070_hist_train_hints2.yaml
+name: rtx5070-hist-train-hints2-f32
+writer:
+  first_sample: 32

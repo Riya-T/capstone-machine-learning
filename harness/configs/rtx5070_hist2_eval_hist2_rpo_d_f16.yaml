@@ -1,0 +1,8 @@
+# rtx5070_hist2_eval.yaml with setting D (DPO+NLL, nll weight 1, lr 3e-5,
+# 3 epochs, seed 42) trained on the pairs of the fresh draw
+# rtx5070_hist_train_hints2_f16.yaml (samples 16 to 31).
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-rpo-d-f16
+writer:
+  backend:
+    model: writer-hist2_rpo_d_f16-ctx8k

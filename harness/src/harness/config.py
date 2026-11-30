@@ -164,9 +164,17 @@ class WriterConfig:
     # the task's later changes name (foresight.prune_program), with no second
     # call. Left out of the writer key when false.
     prune_names: bool = False
+    # A fresh draw of samples from the same writer: sample i is drawn with
+    # the seed and design hint of sample first_sample + i, and stored as
+    # sample i under a writer key that includes first_sample, so every reader
+    # reads it like any other collection. With first_sample 16 and 16 samples
+    # per task, that is samples 16 to 31. Left out of the writer key when 0.
+    first_sample: int = 0
 
     def __post_init__(self) -> None:
         _require_positive(self.samples_per_task, "samples_per_task")
+        if self.first_sample < 0:
+            raise ConfigError("first_sample: must be >= 0")
         if self.prune_prompt and self.prune_names:
             raise ConfigError("writer: set prune_prompt or prune_names, not both")
 

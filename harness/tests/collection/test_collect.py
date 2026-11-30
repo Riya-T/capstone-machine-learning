@@ -140,6 +140,47 @@ def test_design_hints_change_what_is_sent_but_not_the_candidate_key(tmp_path):
         assert _distinct_programs(store, TASK, prompt, keys) == ids[:2]
 
 
+def test_first_sample_draws_later_samples_and_stores_them_from_0(tmp_path, monkeypatch):
+    # With first_sample 1, sample i gets sample 1 + i's seed and hint.
+    module = importlib.import_module("harness.collection.collect")
+    seeds = []
+    make = module.make_backend
+    monkeypatch.setattr(module, "make_backend", lambda b, seed: seeds.append(seed) or make(b, seed))
+    plain = dict(TASK.reference)
+    hinted = {path: text + b"# kept as a log\n" for path, text in plain.items()}
+    fixtures = tmp_path / "writer.yaml"
+    rules = [
+        {"match": "## Design\n\nKeep a log", "responses": [{"text": render_program(hinted)}]},
+        {"match": "", "responses": [{"text": render_program(plain)}]},
+    ]
+    fixtures.write_text(yaml.safe_dump({"rules": rules}))
+    backend = BackendConfig(
+        kind="mock", model="m", temperature=0.7, max_tokens=99, fixtures=fixtures
+    )
+    writer = dataclasses.replace(
+        CFG.writer, backend=backend, samples_per_task=3, design_hints=("", "Keep a log.")
+    )
+    cfg = dataclasses.replace(CFG, runs_dir=tmp_path / "runs", writer=writer)
+    fresh = dataclasses.replace(
+        cfg, writer=dataclasses.replace(writer, samples_per_task=2, first_sample=1)
+    )
+    prompt = build_writer_prompt(TASK.writer_view(), load_template(cfg.writer.prompt_template))
+    pv = prompt_version_of(prompt)
+    with Store(cfg.runs_dir) as store:
+        stats = CollectStats(run_id=store.start_run(cfg))
+        _write_samples(cfg, store, TASK, prompt, Keys("w", "e", "s"), stats)
+        _write_samples(fresh, store, TASK, prompt, Keys("w1", "e", "s"), stats)
+
+        def ids(writer, n):
+            return [
+                store.get_candidate(CandidateKey(TASK.id, pv, writer, i)).candidate_id
+                for i in range(n)
+            ]
+
+        assert ids("w1", 2) == ids("w", 3)[1:] == [store.put_blob(hinted), store.put_blob(plain)]
+    assert seeds[3:] == seeds[1:3]
+
+
 def test_a_later_changes_hint_sends_the_tasks_change_requests(tmp_path):
     # Only the sent prompt holds the requests; the candidate keeps the plain key.
     plain = dict(TASK.reference)

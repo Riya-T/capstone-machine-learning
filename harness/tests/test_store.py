@@ -160,6 +160,17 @@ def test_writer_key_leaves_out_empty_design_hints(repo):
     assert keys(repo)[0] != before[0]
 
 
+def test_writer_key_leaves_out_first_sample_0(repo):
+    # Samples drawn before first_sample existed keep their key; a fresh draw
+    # gets its own, so its sample i is not read back as an earlier sample i.
+    before = keys(repo)
+    edit_config(repo, lambda d: d["writer"].update(first_sample=0))
+    assert keys(repo) == before
+    edit_config(repo, lambda d: d["writer"].update(first_sample=16))
+    assert keys(repo) == (keys(repo)[0], before[1], before[2])
+    assert keys(repo)[0] != before[0]
+
+
 def test_writer_key_leaves_out_an_empty_prune_prompt_and_false_prune_names(repo):
     before = keys(repo)
     edit_config(repo, lambda d: d["writer"].update(prune_prompt="", prune_names=False))

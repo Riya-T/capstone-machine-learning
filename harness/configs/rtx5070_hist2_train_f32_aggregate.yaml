@@ -1,0 +1,12 @@
+# Pairs from the fresh draw rtx5070_hist_train_hints2_f32.yaml by setting D's
+# rule (rtx5070_hist2_train_aggregate.yaml): every unequal pair of mean
+# editing scores per task.
+#
+# Usage (from harness/, inside WSL):
+#     uv run python -m harness report --config configs/rtx5070_hist2_train_f32_aggregate.yaml --out DIR
+extends: rtx5070_hist_train_hints2_f32.yaml
+name: rtx5070-hist2-train-f32-aggregate
+scorer:
+  rule: aggregate
+  per_task_cap: null
+  min_step_gap: 1

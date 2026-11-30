@@ -275,6 +275,12 @@ The second editor on the history suite is done too (finding 36,
 the usability check. Phi-4 passed it and edited all eight writers'
 programs, so Gemma 3 was not run.
 
+**Fresh-collection replication of D** (`/home/pc/run_fresh.sh`, unit
+`fresh`, planned in "Fresh-collection replication" below). Two new draws of
+D's train collection, D's recipe on each, then the eval. Each draw takes
+about 10 hours: a 5-hour collection, training, a dev check and a 3.5-hour
+eval.
+
 ### Words used in the rest of this report
 
 - **Change sequence:** the list of later change requests for a task.
@@ -1655,6 +1661,47 @@ are in `harness/results/hist2_second_editor.md`.
   - Over the 418 programs both editors edited, a program's score under one
     editor correlates with its score under the other at 0.45 within tasks
     (0.30 to 0.58).
+
+### Fresh-collection replication (2026-11-30, planned before the run)
+
+- **Why.** D's three seeds were all trained on the 83 pairs of one train
+  collection. Only the training seed changed, never the programs or their
+  editing outcomes. Noah's run on the Nexus cluster trained D's recipe on
+  a fresh collection of the same config (89 pairs) and gained +0.05 (−0.06
+  to +0.18) over the base writer (`harness/results/partial_credit.md`).
+  That run used other hardware and another sandbox. So we still need to
+  know whether the gain is the method's or that one collection's.
+- **Collections.** Two fresh draws of D's train collection
+  (`rtx5070_hist_train_hints2.yaml`) on the PC:
+  - samples 16 to 31 (`configs/rtx5070_hist_train_hints2_f16.yaml`);
+  - samples 32 to 47 (`_f32.yaml`).
+
+  Same writer, prompt and example split, and the same 16 train tasks,
+  5 turns and one trial per sequence. New programs mean new editing
+  trials. The new writer setting `writer.first_sample` draws sample
+  `first_sample + i` and stores it as sample i under its own writer key.
+  It is left out of the key when 0, so no earlier result changes.
+- **Pairs and training.** Pairs use D's rule (every unequal pair of mean
+  scores, `rtx5070_hist2_train_f16_aggregate.yaml` and `_f32`). Training
+  is D's recipe exactly, with no setting chosen again: DPO+NLL, NLL weight
+  1, lr 3e-5, 3 epochs, beta 0.1, seed 42, max length 3200. Writers:
+  `hist2_rpo_d_f16`, `hist2_rpo_d_f32`.
+- **Dev.** Writer samples on the 4 dev tasks are drawn and reported
+  (passing programs, copy designs). They are not a gate: the recipe is
+  fixed, so the eval runs whatever they show.
+- **Eval.** As for D: the 14B editor, the 10 eval tasks, and the 4 tasks'
+  files from before c066f99.
+- **Comparisons, fixed now** (changes done before the first failure on
+  programs that pass, paired task bootstrap):
+  1. Each fresh writer − base. The gain is replicated for that collection
+     if the interval excludes 0.
+  2. Each fresh writer − D seed 42 (same recipe, original collection).
+  3. The two fresh writers (mean per task, `hist2_seed_pool.py`) − base,
+     and − D's three seeds.
+
+  Per-sample scores, pass rates and the share of copy designs are
+  reported alongside. Script: `/home/pc/run_fresh.sh`, log
+  `/home/pc/run_fresh.log`.
 
 ## Findings so far
 

@@ -229,12 +229,14 @@ def _write_samples(cfg, store: Store, task: Task, prompt: str, keys: Keys, stats
         key = CandidateKey(task.id, pv, keys.writer, i)
         if store.get_candidate(key) is not None:
             continue
+        drawn = cfg.writer.first_sample + i  # the sample drawn (WriterConfig.first_sample)
         backend = CachedBackend(
-            make_backend(cfg.writer.backend, derive_seed(cfg.seed, task.id, "writer", i)), store
+            make_backend(cfg.writer.backend, derive_seed(cfg.seed, task.id, "writer", drawn)),
+            store,
         )
         # Keyed by the plain prompt; a design hint changes only what is sent.
         # A hint with $later_changes gets this task's change requests.
-        hint = fill_hint(hints[i % len(hints)], task) if hints else ""
+        hint = fill_hint(hints[drawn % len(hints)], task) if hints else ""
         sent = add_design_hint(prompt, hint)
         start = time.monotonic()
         try:
