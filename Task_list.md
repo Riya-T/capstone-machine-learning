@@ -19,16 +19,17 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
 
 ## 2. Tasks (target: Oct 23)
 
-- [ ] **Agree on the task list** — Write a one-line idea for each of the 60
+- [x] **Agree on the task list** — Write a one-line idea for each of the 60
   task families and assign them to people.
-- [ ] **Assign splits** — Put each family in train (36), dev (8) or eval (16),
+- [x] **Assign splits** — Put each family in train (36), dev (8) or eval (16),
   keeping close variants in the same split.
 - [x] **Agree on change types** — The list of change types and which are
   eval-only (in `configs/base.yaml`).
-- [ ] **8 Dev Tasks** — Needed first for the calibration
-- [ ] **36 train tasks** — Each passes `validate-tasks` and the writer check.
-- [ ] **16 eval tasks** — Three changes per sequence, and every sequence uses
-  at least one eval-only change type.
+- [x] **8 Dev Tasks** — Needed first for the calibration
+- [x] **36 train tasks** — Each passes `validate-tasks` and the writer check.
+- [x] **16 eval tasks** — Three changes per sequence, and every sequence uses
+  at least one eval-only change type. All 60 are documented in
+  `harness/tasks/FAMILIES.md`.
 
 ## 3. Real model setup and calibration 
 
@@ -51,9 +52,10 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
 
 ## 4. Training data 
 
-- [ ] **Collect editing runs** — Run the full pipeline on the train tasks.
-- [ ] **Build preference pairs** — Check how many usable pairs we get and how
-  often repeated runs agree.
+- [x] **Collect editing runs** — Run the full pipeline on the train tasks.
+- [x] **Build preference pairs** — Check how many usable pairs we get and how
+  often repeated runs agree. Every pair is in `harness/data/`; how often
+  repeated runs agree is in `harness/results/diagnostics.md`.
 - [ ] **Review a sample of pairs** — Read some winning and losing programs to
   make sure winners are really better code, and don't win because of
   comments that hint to the editor. (Comments: only 14 of the 256 edited
@@ -79,7 +81,8 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
 - [x] **Train our writer** — Later-edit training, with several random seeds.
   Three seeds (dpo3 seeds 42, 2 and 3): `harness/results/dpo3_eval.md`; on
   the history suite, three seeds each of D and the second round
-  (`harness/results/hist2_eval.md`).
+  (`harness/results/hist2_eval.md`). D's recipe on two fresh train
+  collections gains about half as much (`harness/results/hist2_fresh.md`).
 - [x] **Maintainability prompt** — Write the baseline prompt that asks for
   clean, maintainable code (otherwise identical to the normal prompt).
   `harness/prompts/writer_maintainable_v1.md`.

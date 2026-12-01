@@ -2,15 +2,16 @@
 
 Reads the store only. For each writer of the history-suite eval (base, the
 prompted control, D with seeds 42, 43 and 44, the second-round writer with
-seeds 42, 43 and 44, the correctness-only control) it
+seeds 42, 43 and 44, the correctness-only control, and D's recipe on the
+two fresh train collections f16 and f32) it
 puts each edited passing program in a design class (`design_classes.py`)
 and prints, per task, the mean score of each class (changes done before
 the first failure, mean over sequences and repetitions). Then it compares
 one writer's programs of one class with another writer's programs of a
 class, on the tasks where both have such programs, with the paired task
-bootstrap of `eval_compare.py`. Post hoc for seeds 42 and 43 of D; fixed
-before the run for D seed 44 and the second-round writers. See
-results/hist2_eval.md.
+bootstrap of `eval_compare.py`. Post hoc for seeds 42 and 43 of D and for
+the fresh writers; fixed before the run for D seed 44 and the second-round
+writers. See results/hist2_eval.md and results/hist2_fresh.md.
 
 Usage (from harness/scripts, inside WSL):
     PYTHONPATH=. ../.venv/bin/python hist2_design_within.py
@@ -42,6 +43,8 @@ WRITERS = {
     "r2s43": "_hist2_r2a_s43",
     "r2s44": "_hist2_r2a_s44",
     "control": "_hist2_sft",
+    "f16": "_hist2_rpo_d_f16",
+    "f32": "_hist2_rpo_d_f32",
 }
 COMPARISONS = (
     ("d42", "plain", "base", "plain"),
@@ -51,18 +54,24 @@ COMPARISONS = (
     ("r2s43", "plain", "base", "plain"),
     ("r2s44", "plain", "base", "plain"),
     ("control", "plain", "base", "plain"),
+    ("f16", "plain", "base", "plain"),
+    ("f32", "plain", "base", "plain"),
     ("d42", "snapshot", "prompted", "snapshot"),
     ("d43", "snapshot", "prompted", "snapshot"),
     ("d44", "snapshot", "prompted", "snapshot"),
     ("r2", "snapshot", "prompted", "snapshot"),
     ("r2s43", "snapshot", "prompted", "snapshot"),
     ("r2s44", "snapshot", "prompted", "snapshot"),
+    ("f16", "snapshot", "prompted", "snapshot"),
+    ("f32", "snapshot", "prompted", "snapshot"),
     ("d42", "plain", "prompted", "snapshot"),
     ("d43", "plain", "prompted", "snapshot"),
     ("d44", "plain", "prompted", "snapshot"),
     ("r2", "plain", "prompted", "snapshot"),
     ("r2s43", "plain", "prompted", "snapshot"),
     ("r2s44", "plain", "prompted", "snapshot"),
+    ("f16", "plain", "prompted", "snapshot"),
+    ("f32", "plain", "prompted", "snapshot"),
     ("prompted", "snapshot", "base", "plain"),
 )
 

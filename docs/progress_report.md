@@ -275,11 +275,16 @@ The second editor on the history suite is done too (finding 36,
 the usability check. Phi-4 passed it and edited all eight writers'
 programs, so Gemma 3 was not run.
 
-**Fresh-collection replication of D** (`/home/pc/run_fresh.sh`, unit
-`fresh`, planned in "Fresh-collection replication" below). Two new draws of
-D's train collection, D's recipe on each, then the eval. Each draw takes
-about 10 hours: a 5-hour collection, training, a dev check and a 3.5-hour
-eval.
+The fresh-collection replication of D is done too (finding 37,
+`harness/results/hist2_fresh.md`): the gain replicates on two new
+collections, at about half D's size.
+
+**Three collections together** (`/home/pc/run_all3.sh`, unit `all3`,
+planned in "Three collections together" below). D's recipe on the pairs of
+all three train collections (319 pairs), with seeds 42, 43 and 44, then
+the eval. Each seed takes about 7 hours: training (1.7 hours), export, and
+a 4-hour eval. The export's large temporary files go to D:, because E:,
+which holds the WSL disk, has only about 25 GB free.
 
 ### Words used in the rest of this report
 
@@ -1703,6 +1708,67 @@ are in `harness/results/hist2_second_editor.md`.
   reported alongside. Script: `/home/pc/run_fresh.sh`, log
   `/home/pc/run_fresh.log`.
 
+**Result: the gain replicates at half the size (2026-12-01).** The two
+collections ran from 10:43 on 11-30 to 06:27 on 12-01, with no
+infrastructure errors. They have 73 and 85 passing programs (D's had 74)
+and give 109 and 127 pairs (D's 83). In both, copy programs score above
+their task's mean, as in D's. Details: `harness/results/hist2_fresh.md`.
+
+| Fixed comparison | Difference | 95% interval |
+|---|---:|---|
+| 1. f16 − base (10 tasks) | +0.12 | +0.04 to +0.22 |
+| 1. f32 − base (9 tasks) | +0.16 | +0.06 to +0.28 |
+| 2. f16 − D seed 42 (9 tasks) | −0.13 | −0.26 to −0.02 |
+| 2. f32 − D seed 42 (8 tasks) | −0.15 | −0.27 to −0.04 |
+| 3. Fresh (2 draws) − base (9 tasks) | +0.15 | +0.06 to +0.25 |
+| 3. Fresh (2 draws) − D, 3 seeds (7 tasks) | −0.25 | −0.40 to −0.12 |
+
+- **Reported alongside:**
+  - 42% and 39% of samples pass the initial checks (base 58%, D 38% to
+    48%).
+  - Copy designs are 24% and 33% of passing programs (D seed 42 48%).
+  - Per sample, the gain over base is +0.02 (−0.07 to +0.13) over the two
+    draws.
+- **Computed after the results:** the fresh writers' in-place programs
+  score only +0.10 and +0.19 above the base writer's (D's seeds +0.47 to
+  +0.60), and their copy programs fall as far below the prompted writer's
+  as D seed 42's (−0.56 and −0.57).
+
+### Three collections together (2026-12-01, planned before the run)
+
+- **Why.** Both fresh draws gain over the base writer, but by about half
+  as much as D, and less than D in a test fixed beforehand (finding 37).
+  So how much a writer gains depends on which programs and editing trials
+  its pairs came from. Training on all three collections at once averages
+  over that luck and gives the writer 319 pairs instead of about 100. Does
+  it gain more than a writer trained on one collection?
+- **Pairs.** The 83 pairs of D's collection, the 109 of f16 and the 127 of
+  f32, each built within its own collection by D's rule, so two programs
+  from different draws are never paired
+  (`runs/rtx5070_pc/dpo/hist2_dpo_all3.jsonl`).
+- **Training.** D's recipe with nothing chosen again (DPO+NLL, NLL weight
+  1, lr 3e-5, 3 epochs, beta 0.1, max length 3200), with seeds 42, 43 and
+  44: `hist2_rpo_d_all3`, `_all3_s43`, `_all3_s44`. Three epochs over three
+  times the pairs means three times the steps.
+- **Dev.** Writer samples on the 4 dev tasks for seed 42, reported, not a
+  gate.
+- **Eval.** As for D: the 14B editor, the 10 eval tasks, and the 4 tasks'
+  files from before c066f99.
+- **Comparisons, fixed now** (changes done before the first failure on
+  programs that pass, mean per task over each group's writers,
+  `hist2_seed_pool.py`, paired task bootstrap):
+  1. All three (3 seeds) − base writer. (primary)
+  2. All three (3 seeds) − D (3 seeds): do more pairs from more
+     collections beat one collection's pairs?
+  3. All three (3 seeds) − fresh writers (2 draws).
+  4. All three (3 seeds) − prompted writer.
+
+  Each seed against the base writer and against D with the same seed,
+  per-sample scores, pass rates and the share of copy designs are
+  reported alongside. Script: `/home/pc/run_all3.sh`, log
+  `/home/pc/run_all3.log`. If only some seeds finish before the report is
+  due, the comparisons use the seeds that did, and say so.
+
 ## Findings so far
 
 1. **No method changes how far the editor gets.** The five methods are
@@ -1984,6 +2050,22 @@ are in `harness/results/hist2_second_editor.md`.
     DeepSeek-Coder-V2-Lite, was too weak for the testbed (12% of first
     changes against the 23% rule). Phi-4 needed three settings for how its
     replies are read, the same for every writer.
+37. **The history-suite gain replicates on fresh collections, at about
+    half D's size.** D's recipe on two new draws of D's train collection
+    (new programs and new editing trials, nothing chosen again):
+    - f16 gains +0.12 (+0.04 to +0.22) over the base writer, and f32
+      +0.16 (+0.06 to +0.28), so the gain is not one collection's luck.
+    - Both fall below D seed 42 (−0.13 and −0.15), and over seeds and
+      draws they trail D by 0.25 (0.12 to 0.40).
+    - Per sample they gain nothing (+0.02, −0.07 to +0.13), because they
+      pass the initial checks less often (39% and 42% against 58%).
+
+    D's lead comes from its in-place programs (+0.47 to +0.60 above the
+    base writer's, against +0.10 and +0.19 for the fresh writers). So what
+    made them easy to change came from the original collection's pairs,
+    and the fresh writers' gain is the cleaner estimate of what the recipe
+    gives. Noah's +0.05 on the cluster is below both draws but in the same
+    direction.
 
 - **Testbed (the main question):** the diagnostics say the current tasks
   cannot show an effect, because the editor's randomness swamps the
@@ -2042,6 +2124,6 @@ are in `harness/results/hist2_second_editor.md`.
 | Single-change program effects | `scripts/step_effects.py`; results in `harness/results/diagnostics.md` |
 | Label-noise control | `scripts/flip_pairs.py`, `scripts/static_ranking.py --score-noise`, `scripts/implicit_reward.py`; results in `harness/results/diagnostics.md` |
 | All-pairs editing writer | scorer rule `aggregate` (`harness/src/harness/collection/scorer.py`), `scripts/noise_ceiling.py`, `harness/configs/rtx5070_train_aggregate.yaml`, `rtx5070_dev_aggregate.yaml`, `rtx5070_eval_aggregate.yaml`, `rtx5070_eval_dpo_all.yaml`, `rtx5070_eval_radon_rel18_all.yaml` |
-| History suite | `harness/tasks/HISTORY_SUITE.md`, configs `rtx5070_hist*`, `train_dpo.py --nll-weight`, `scripts/design_classes.py`, `scripts/hist2_design_within.py`, `scripts/hist2_seed_pool.py`; results in `harness/results/hist2_eval.md` (second round: configs `rtx5070_hist_train_round2.yaml`, `rtx5070_hist2_train_round2_aggregate.yaml`, `rtx5070_hist2_*_hist2_r2*.yaml`) |
+| History suite | `harness/tasks/HISTORY_SUITE.md`, configs `rtx5070_hist*`, `train_dpo.py --nll-weight`, `scripts/design_classes.py`, `scripts/hist2_design_within.py`, `scripts/hist2_seed_pool.py`; results in `harness/results/hist2_eval.md`, `hist2_second_editor.md` (Phi-4) and `hist2_fresh.md` (fresh collections; configs `rtx5070_hist_train_hints2_f16.yaml`, `_f32.yaml`, `rtx5070_hist2_*_hist2_rpo_d_f16.yaml`, `_f32.yaml`) (second round: configs `rtx5070_hist_train_round2.yaml`, `rtx5070_hist2_train_round2_aggregate.yaml`, `rtx5070_hist2_*_hist2_r2*.yaml`) |
 | Controlled wallet pilot | `docs/wallet_pair_pilot/` |
 | Task checklist | `Task_list.md` |

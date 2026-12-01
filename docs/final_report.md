@@ -1,6 +1,6 @@
 # Training a Code Writer on Later-Edit Outcomes: A Controlled Study
 
-CMSC673 capstone, final report (draft of 2026-11-30). All results are
+CMSC673 capstone, final report (draft of 2026-12-01). All results are
 final.
 
 ## Abstract
@@ -58,7 +58,10 @@ samples, that lead is the same size but borderline (+0.17, +0.00 to
 beforehand, the gains over the original writer hold. Over three seeds the
 second round gains +0.68 (+0.40 to +1.06) and the first round +0.28 (+0.20
 to +0.37). The per-sample lead over the prompt is not confirmed (+0.14,
-−0.07 to +0.32). We release the pipeline,
+−0.07 to +0.32). On two fresh train collections, with nothing chosen
+again, the first round's recipe still gains over the original writer
+(+0.12 and +0.16), but about half as much as on the collection its
+settings were chosen with, and nothing per writer sample. We release the pipeline,
 tasks, every preference pair, the diagnostics and the controls.
 
 ## 1. Introduction
@@ -99,7 +102,8 @@ Contributions:
    editing outcomes beats both the original writer and a matched
    correctness-only control on held-out tasks, with three training seeds,
    at a measured cost in initial correctness. The gain holds with a second
-   editor from another model family.
+   editor from another model family, and on two fresh train collections at
+   about half the size.
 
 ## 2. Related work
 
@@ -928,6 +932,61 @@ were fixed before each run.
   on copy programs (0.78 against 0.60 per task), which helps the prompted
   writer, all of whose passing programs are copies.
 
+### 7.7 Other train collections
+
+The first round's three seeds were all trained on the 83 pairs of one
+train collection. Only the training seed changed, never the programs or
+their editing trials. A teammate's run on a GPU cluster trained the same
+recipe on a fresh collection of the same config (89 pairs) and gained only
++0.05 (−0.06 to +0.18) over the original writer. That run used other
+hardware and another sandbox, so it is not matched to ours. So we repeated
+the test on our own machine, with the plan and comparisons fixed
+beforehand:
+
+- **Collections.** Two new draws of the first round's train collection:
+  samples 16 to 31 and 32 to 47 of the same writer, prompt and worked
+  example, with new editing trials. None of their programs is in the
+  original draw.
+  - They have 73 and 85 passing programs (the original 74) and give 109
+    and 127 pairs (83).
+  - In all three, copy programs score above their task's mean.
+- **Training and eval.** Training is the first round's recipe, with nothing
+  chosen again (seed 42). The eval is as in §7.3.
+
+| Fixed beforehand (95% interval) | Changes before first failure |
+|---|---|
+| Draw 1 − original writer (10 tasks) | +0.12 (+0.04 to +0.22) |
+| Draw 2 − original writer (9 tasks) | +0.16 (+0.06 to +0.28) |
+| Draw 1 − first round seed 42 (9 tasks) | −0.13 (−0.26 to −0.02) |
+| Draw 2 − first round seed 42 (8 tasks) | −0.15 (−0.27 to −0.04) |
+| Both draws − original writer (9 tasks) | +0.15 (+0.06 to +0.25) |
+| Both draws − first round, 3 seeds (7 tasks) | −0.25 (−0.40 to −0.12) |
+
+- **The gain replicates.** Both new collections give a writer whose passing
+  programs the editor changes further than the original writer's.
+- **It is about half as large.** Both fall below the first round's seed 42,
+  and over seeds and draws they trail the first round by 0.25 changes.
+- **Per writer sample, they gain nothing.** The gain is +0.02 (−0.07 to
+  +0.13), because only 42% and 39% of their samples pass the initial tests
+  (original 58%, first round 38% to 48%).
+- **The difference is in the in-place programs** (computed after the
+  results).
+  - The first round's in-place programs score +0.47 to +0.60 above the
+    original writer's.
+  - The new writers' score +0.10 and +0.19.
+  - Their copy programs are as far below the prompted writer's as the
+    first round's seed 42 (about −0.56).
+  - They also write fewer copy programs (24% and 33% against 48%), although
+    their pairs favoured that design at least as strongly.
+
+So the history-suite gain is not one collection's luck. But how much of it
+a writer gets depends on which programs and trials its pairs come from. The
+first round's recipe was chosen on the dev tasks with its own collection,
+so the new draws, with nothing chosen on them, are the cleaner estimate of
+what the recipe gives: about +0.15 on programs that pass, and nothing per
+writer sample. The cluster run's +0.05 lies below both draws, in the same
+direction.
+
 ## 8. Discussion
 
 **What the results say.** On the original testbed, preferences from
@@ -957,7 +1016,10 @@ style but lose correctness. The setting chosen on dev keeps most of it,
 but not all. The gain does not come from the editor sharing the writer's
 model family. Phi-4, from another company and never used in training,
 gets further on the trained writers' programs by about as much, and the
-two editors agree on which programs are easy (§7.6).
+two editors agree on which programs are easy (§7.6). Nor does it come from
+one lucky collection: two fresh collections give a gain too (§7.7). But
+they give about half as much, so the size of the first round's gain owes
+a good part to the programs and trials it happened to be trained on.
 
 What training adds beyond the worked example is narrower. On programs that
 pass, the original writer shown the example does at least as well (§7.3).
@@ -1025,6 +1087,9 @@ above 0.3.
 - **The history-suite result rests on:**
   - 8 to 10 eval tasks with one trial per sequence;
   - training data sampled with a worked example;
+  - one train collection for the first round's three seeds. Two fresh
+    collections give about half its gain (+0.12 and +0.16) and nothing per
+    sample, with one seed each;
   - learning rate and epochs chosen on 4 dev tasks under a rule revised
     once, still on dev only;
   - a mechanism we have not identified;
@@ -1070,7 +1135,10 @@ twice as many of its samples pass, but against the larger control only
 borderline. An editor from another model family, never used in training,
 confirms the gains over the original writer (+0.68 and +0.28 over three
 seeds for the second and first rounds). It does not confirm the
-per-sample lead over the example.
+per-sample lead over the example. Two fresh train collections confirm
+that the first round's recipe gains over the original writer, but by
+about half as much (+0.15 over both), so its size depends on the
+collection it is trained on.
 
 ## Reproducibility and artifacts
 
@@ -1081,7 +1149,8 @@ per-sample lead over the example.
 - Results pages: `harness/results/` (one per method, the comment
   ablation, `diagnostics.md` with every probe and control and their
   reproduce commands, `hist2_eval.md` for §7.1 to §7.3 and §7.5, `foresight.md`
-  for §7.4, `hist2_second_editor.md` for §7.6); figures in
+  for §7.4, `hist2_second_editor.md` for §7.6, `hist2_fresh.md` and
+  `partial_credit.md` (the cluster run) for §7.7); figures in
   `harness/results/figures/` (`scripts/report_figures.py`).
 - The history suite: tasks and the record of every decision in
   `harness/tasks/HISTORY_SUITE.md`; its design probe in

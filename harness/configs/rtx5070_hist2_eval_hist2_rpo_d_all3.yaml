@@ -1,0 +1,8 @@
+# rtx5070_hist2_eval.yaml with setting D (DPO+NLL, nll weight 1, lr 3e-5,
+# 3 epochs, seed 42) trained on the pairs of all three train collections
+# (rtx5070_hist_train_hints2.yaml, _f16 and _f32; 319 pairs).
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-rpo-d-all3
+writer:
+  backend:
+    model: writer-hist2_rpo_d_all3-ctx8k
