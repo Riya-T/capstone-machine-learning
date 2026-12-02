@@ -1,7 +1,7 @@
 """Slide-ready figures for the history-suite and partial-credit results.
 
 The estimates and intervals are transcribed from the published reports:
-`docs/final_report.md` sections 7.3, 7.6 and 7.7, and
+`docs/final_report.md` sections 7.3, 7.5, 7.6 and 7.7, and
 `harness/results/partial_credit.md`. This script plots those reported
 estimates; it does not recompute intervals from the run stores.
 
@@ -155,23 +155,124 @@ def partial_credit_figure(out: Path) -> None:
     save(fig, out, "partial_credit")
 
 
+def per_sample_figure(out: Path) -> None:
+    # Differences for the second-round writer versus the prompted writer.
+    # Failed initial programs count as zero in the per-sample score.
+    rows = [
+        ("Qwen editor, 16-sample prompt control", 0.18, 0.02, 0.35, BLUE),
+        ("Qwen editor, 32-sample prompt control", 0.17, 0.00, 0.34, BLUE),
+        ("Phi-4 editor, prompted control", 0.14, -0.07, 0.32, ORANGE),
+    ]
+    fig, ax = plt.subplots(figsize=(9, 2.8))
+    ys = list(range(len(rows)))[::-1]
+    for y, (_, estimate, low, high, color) in zip(ys, rows, strict=True):
+        forest_point(ax, y, estimate, low, high, color, f"{estimate:+.2f}")
+    ax.axvline(0, color=GRAY, linewidth=1.2, zorder=1)
+    ax.set_yticks(ys, [row[0] for row in rows])
+    ax.set_ylim(-0.6, len(rows) - 0.4)
+    ax.set_xlim(-0.16, 0.46)
+    ax.set_xlabel("Per-sample changes before first failure (difference from prompted writer)")
+    ax.set_title(
+        "Second-round DPO+NLL: performance across all generated samples",
+        loc="left",
+        fontsize=13,
+        fontweight="bold",
+        pad=14,
+    )
+    ax.text(
+        0,
+        -0.32,
+        "Failed initial programs count as zero. Only the 16-sample Qwen comparison excludes zero.",
+        transform=ax.transAxes,
+        color=MUTED,
+        fontsize=8.5,
+        va="top",
+    )
+    fig.subplots_adjust(bottom=0.25, left=0.37, right=0.86)
+    save(fig, out, "history_per_sample")
+
+
+def final_results_figure(out: Path) -> None:
+    rows = [
+        ("DPO+NLL, first round", 0.34, 0.17, 0.53, 0.13, 0.00, 0.28, BLUE),
+        ("DPO+NLL, second round", 0.54, 0.32, 0.77, 0.14, -0.01, 0.29, ORANGE),
+        ("Fresh collections (2 draws)", 0.15, 0.06, 0.25, 0.02, -0.07, 0.13, TEAL),
+    ]
+    fig, (conditional_ax, sample_ax) = plt.subplots(
+        ncols=2, figsize=(11, 3.8), sharey=True, gridspec_kw={"width_ratios": [1.2, 1]}
+    )
+    ys = list(range(len(rows)))[::-1]
+    for y, row in zip(ys, rows, strict=True):
+        label, conditional, conditional_low, conditional_high, sample, sample_low, sample_high, color = row
+        forest_point(
+            conditional_ax,
+            y,
+            conditional,
+            conditional_low,
+            conditional_high,
+            color,
+            f"+{conditional:.2f}",
+        )
+        forest_point(
+            sample_ax,
+            y,
+            sample,
+            sample_low,
+            sample_high,
+            color,
+            f"+{sample:.2f}",
+        )
+
+    for ax in (conditional_ax, sample_ax):
+        ax.axvline(0, color=GRAY, linewidth=1.2, zorder=1)
+        ax.set_yticks(ys, [row[0] for row in rows])
+        ax.set_ylim(-0.6, len(rows) - 0.4)
+    conditional_ax.set_xlim(-0.1, 0.9)
+    conditional_ax.set_title("Among samples that pass", loc="left", fontsize=11, fontweight="bold")
+    conditional_ax.set_xlabel("Change-score difference vs original")
+    sample_ax.set_xlim(-0.12, 0.38)
+    sample_ax.set_title("Across all generated samples", loc="left", fontsize=11, fontweight="bold")
+    sample_ax.set_xlabel("Per-sample difference vs original")
+    fig.suptitle(
+        "Editability gains shrink when failed samples count",
+        x=0.02,
+        ha="left",
+        fontsize=13,
+        fontweight="bold",
+    )
+    fig.text(
+        0.02,
+        0.015,
+        "Qwen editor; points and lines are reported estimates and paired-task 95% intervals. "
+        "Failed initial programs count as zero in the right panel.",
+        color=MUTED,
+        fontsize=8.5,
+    )
+    fig.subplots_adjust(left=0.31, right=0.88, top=0.82, bottom=0.22, wspace=0.28)
+    save(fig, out, "final_results")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=Path("results/figures"))
     parser.add_argument(
         "--only",
         action="append",
-        choices=("history", "partial_credit"),
+        choices=("history", "partial_credit", "per_sample", "final_results"),
         help="generate only the selected figure (repeatable)",
     )
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     style()
-    selected = set(args.only or ("history", "partial_credit"))
+    selected = set(args.only or ("history", "partial_credit", "per_sample"))
     if "history" in selected:
         history_figure(args.out)
     if "partial_credit" in selected:
         partial_credit_figure(args.out)
+    if "per_sample" in selected:
+        per_sample_figure(args.out)
+    if "final_results" in selected:
+        final_results_figure(args.out)
 
 
 if __name__ == "__main__":
