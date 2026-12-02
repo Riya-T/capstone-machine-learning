@@ -2,16 +2,18 @@
 
 Reads the store only. For each writer of the history-suite eval (base, the
 prompted control, D with seeds 42, 43 and 44, the second-round writer with
-seeds 42, 43 and 44, the correctness-only control, and D's recipe on the
-two fresh train collections f16 and f32) it
+seeds 42, 43 and 44, the correctness-only control, D's recipe on the
+two fresh train collections f16 and f32, and D's recipe on the pairs of
+all three collections with seeds 42, 43 and 44) it
 puts each edited passing program in a design class (`design_classes.py`)
 and prints, per task, the mean score of each class (changes done before
 the first failure, mean over sequences and repetitions). Then it compares
 one writer's programs of one class with another writer's programs of a
 class, on the tasks where both have such programs, with the paired task
-bootstrap of `eval_compare.py`. Post hoc for seeds 42 and 43 of D and for
-the fresh writers; fixed before the run for D seed 44 and the second-round
-writers. See results/hist2_eval.md and results/hist2_fresh.md.
+bootstrap of `eval_compare.py`. Post hoc for seeds 42 and 43 of D, the
+fresh writers and the three-collection writers; fixed before the run for D
+seed 44 and the second-round writers. See results/hist2_eval.md and
+results/hist2_fresh.md.
 
 Usage (from harness/scripts, inside WSL):
     PYTHONPATH=. ../.venv/bin/python hist2_design_within.py
@@ -45,33 +47,15 @@ WRITERS = {
     "control": "_hist2_sft",
     "f16": "_hist2_rpo_d_f16",
     "f32": "_hist2_rpo_d_f32",
+    "a42": "_hist2_rpo_d_all3",
+    "a43": "_hist2_rpo_d_all3_s43",
+    "a44": "_hist2_rpo_d_all3_s44",
 }
+TRAINED = ("d42", "d43", "d44", "r2", "r2s43", "r2s44", "f16", "f32", "a42", "a43", "a44")
 COMPARISONS = (
-    ("d42", "plain", "base", "plain"),
-    ("d43", "plain", "base", "plain"),
-    ("d44", "plain", "base", "plain"),
-    ("r2", "plain", "base", "plain"),
-    ("r2s43", "plain", "base", "plain"),
-    ("r2s44", "plain", "base", "plain"),
-    ("control", "plain", "base", "plain"),
-    ("f16", "plain", "base", "plain"),
-    ("f32", "plain", "base", "plain"),
-    ("d42", "snapshot", "prompted", "snapshot"),
-    ("d43", "snapshot", "prompted", "snapshot"),
-    ("d44", "snapshot", "prompted", "snapshot"),
-    ("r2", "snapshot", "prompted", "snapshot"),
-    ("r2s43", "snapshot", "prompted", "snapshot"),
-    ("r2s44", "snapshot", "prompted", "snapshot"),
-    ("f16", "snapshot", "prompted", "snapshot"),
-    ("f32", "snapshot", "prompted", "snapshot"),
-    ("d42", "plain", "prompted", "snapshot"),
-    ("d43", "plain", "prompted", "snapshot"),
-    ("d44", "plain", "prompted", "snapshot"),
-    ("r2", "plain", "prompted", "snapshot"),
-    ("r2s43", "plain", "prompted", "snapshot"),
-    ("r2s44", "plain", "prompted", "snapshot"),
-    ("f16", "plain", "prompted", "snapshot"),
-    ("f32", "plain", "prompted", "snapshot"),
+    *((w, "plain", "base", "plain") for w in (*TRAINED, "control")),
+    *((w, "snapshot", "prompted", "snapshot") for w in TRAINED),
+    *((w, "plain", "prompted", "snapshot") for w in TRAINED),
     ("prompted", "snapshot", "base", "plain"),
 )
 

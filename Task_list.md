@@ -82,7 +82,8 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   Three seeds (dpo3 seeds 42, 2 and 3): `harness/results/dpo3_eval.md`; on
   the history suite, three seeds each of D and the second round
   (`harness/results/hist2_eval.md`). D's recipe on two fresh train
-  collections gains about half as much (`harness/results/hist2_fresh.md`).
+  collections gains about half as much, and on all three together a
+  steady +0.17 over three seeds (`harness/results/hist2_fresh.md`).
 - [x] **Maintainability prompt** — Write the baseline prompt that asks for
   clean, maintainable code (otherwise identical to the normal prompt).
   `harness/prompts/writer_maintainable_v1.md`.

@@ -1,0 +1,6 @@
+# rtx5070_hist2_eval_hist2_rpo_d_all3c.yaml trained again with seed 44.
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-rpo-d-all3c-s44
+writer:
+  backend:
+    model: writer-hist2_rpo_d_all3c_s44-ctx8k

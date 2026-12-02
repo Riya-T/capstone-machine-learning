@@ -1,0 +1,9 @@
+# rtx5070_hist2_eval.yaml with setting D (DPO+NLL, nll weight 1, lr 3e-5,
+# 3 epochs, seed 42) trained on the 319 editing pairs of all three train
+# collections plus 120 correctness pairs from the same collections (a passing
+# program over a failing one of the same task, scripts/correctness_pairs.py).
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-rpo-d-all3c
+writer:
+  backend:
+    model: writer-hist2_rpo_d_all3c-ctx8k

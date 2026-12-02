@@ -1,6 +1,6 @@
 # Training a Code Writer on Later-Edit Outcomes: A Controlled Study
 
-CMSC673 capstone, final report (draft of 2026-12-01). All results are
+CMSC673 capstone, final report (draft of 2026-12-02). All results are
 final.
 
 ## Abstract
@@ -61,7 +61,9 @@ to +0.37). The per-sample lead over the prompt is not confirmed (+0.14,
 −0.07 to +0.32). On two fresh train collections, with nothing chosen
 again, the first round's recipe still gains over the original writer
 (+0.12 and +0.16), but about half as much as on the collection its
-settings were chosen with, and nothing per writer sample. We release the pipeline,
+settings were chosen with, and nothing per writer sample. Trained on all
+three collections at once with three seeds, it gains a steady +0.17
+(+0.12 to +0.22), no more than on one new collection. We release the pipeline,
 tasks, every preference pair, the diagnostics and the controls.
 
 ## 1. Introduction
@@ -103,7 +105,8 @@ Contributions:
    correctness-only control on held-out tasks, with three training seeds,
    at a measured cost in initial correctness. The gain holds with a second
    editor from another model family, and on two fresh train collections at
-   about half the size.
+   about half the size, steadily over three seeds when all three
+   collections are pooled.
 
 ## 2. Related work
 
@@ -987,6 +990,35 @@ what the recipe gives: about +0.15 on programs that pass, and nothing per
 writer sample. The cluster run's +0.05 lies below both draws, in the same
 direction.
 
+**All three collections together.** We then trained the same recipe, again
+with nothing chosen, on the pairs of all three collections at once (319
+pairs, almost four times the first round's), with three seeds. The plan
+and comparisons were again fixed beforehand.
+
+| Fixed beforehand (95% interval) | Changes before first failure |
+|---|---|
+| All three, 3 seeds − original writer (8 tasks) | +0.17 (+0.12 to +0.22) |
+| All three − first round, 3 seeds each (7 tasks) | −0.19 (−0.39 to −0.01) |
+| All three − the two new draws (7 tasks) | +0.03 (−0.03 to +0.12) |
+| All three − prompted writer (8 tasks) | −0.35 (−0.58 to −0.12) |
+
+- **The gain is steady across seeds:** +0.17, +0.19 and +0.18 over the
+  original writer, each interval above 0. The first round's seeds ranged
+  from +0.24 to +0.45.
+- **It is no larger than with one new collection,** and still below the
+  first round.
+- **Per writer sample, still nothing:** +0.02 (−0.09 to +0.13). Only 32% to
+  42% of the samples pass the initial tests (original 58%).
+- **The writers copy less than the first round** (21% to 27% of passing
+  programs, against 48%). Their gain comes from in-place programs the
+  editor changes more easily than the original writer's (+0.13 to +0.27,
+  computed after the results).
+
+So more pairs make the gain steadier but not larger. The recipe gives
+about +0.15 to +0.17 changes on programs that pass, whichever collection
+its pairs come from. The first round's larger gain belongs to its own
+collection.
+
 ## 8. Discussion
 
 **What the results say.** On the original testbed, preferences from
@@ -1020,6 +1052,8 @@ two editors agree on which programs are easy (§7.6). Nor does it come from
 one lucky collection: two fresh collections give a gain too (§7.7). But
 they give about half as much, so the size of the first round's gain owes
 a good part to the programs and trials it happened to be trained on.
+Training on all three collections at once makes the gain steadier across
+seeds, but not larger.
 
 What training adds beyond the worked example is narrower. On programs that
 pass, the original writer shown the example does at least as well (§7.3).
@@ -1089,7 +1123,8 @@ above 0.3.
   - training data sampled with a worked example;
   - one train collection for the first round's three seeds. Two fresh
     collections give about half its gain (+0.12 and +0.16) and nothing per
-    sample, with one seed each;
+    sample, with one seed each, and all three together give +0.17 with
+    three seeds;
   - learning rate and epochs chosen on 4 dev tasks under a rule revised
     once, still on dev only;
   - a mechanism we have not identified;
@@ -1138,7 +1173,9 @@ seeds for the second and first rounds). It does not confirm the
 per-sample lead over the example. Two fresh train collections confirm
 that the first round's recipe gains over the original writer, but by
 about half as much (+0.15 over both), so its size depends on the
-collection it is trained on.
+collection it is trained on. Trained on all three collections at once, it
+gains a steady +0.17 over three seeds: more pairs make the gain more
+reliable, not larger.
 
 ## Reproducibility and artifacts
 

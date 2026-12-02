@@ -9,6 +9,8 @@ hardware and in another sandbox. This page repeats that test on the PC: two
 fresh draws of D's train collection, D's recipe on each, and the same eval.
 The plan and the comparisons were fixed before the run
 (`docs/progress_report.md`, "Fresh-collection replication", 2026-11-30).
+A second run then trained D's recipe on the pairs of all three collections
+together, with three seeds ("Three collections together" below).
 
 ## What was run
 
@@ -115,11 +117,75 @@ programs than D, although their pairs favoured that design more.
   is below both PC draws but within the spread a collection can give. The
   PC draws, with matched hardware and sandbox, are the more direct test.
 
+## Three collections together
+
+D's recipe, with nothing chosen again, on the pairs of all three
+collections: the 83 pairs of the original draw, the 109 of f16 and the 127
+of f32, each built within its own collection (319 pairs,
+`runs/rtx5070_pc/dpo/hist2_dpo_all3.jsonl`). Seeds 42, 43 and 44 give the
+writers `hist2_rpo_d_all3`, `_all3_s43` and `_all3_s44`. The plan and the
+comparisons were fixed before the run (`docs/progress_report.md`, "Three
+collections together", 2026-12-01). The run took 06:37 to 23:21 on 12-01:
+1.7 hours of training per seed, then the export and the eval. Eval runs
+20261201T165959Z-eec52a, 20261201T230619Z-10ee1d and
+20261202T041914Z-922ef8 have 160, 134 and 122 editing steps, none with
+infrastructure errors.
+
+| Comparison (fixed before the run) | Tasks | Difference | 95% interval |
+|---|---:|---:|---|
+| 1. All three (3 seeds) − base (primary) | 8 | +0.17 | +0.12 to +0.22 |
+| 2. All three (3 seeds) − D (3 seeds) | 7 | −0.19 | −0.39 to −0.01 |
+| 3. All three (3 seeds) − fresh (2 draws) | 7 | +0.03 | −0.03 to +0.12 |
+| 4. All three (3 seeds) − prompted | 8 | −0.35 | −0.58 to −0.12 |
+
+Reported alongside:
+
+| Writer | − base | − D, same seed | Samples passing (10 tasks) | Copy designs among them |
+|---|---|---|---:|---:|
+| Seed 42 | +0.17 (+0.07 to +0.28) | −0.11 (−0.24 to +0.01) | 42% | 24% |
+| Seed 43 | +0.19 (+0.09 to +0.31) | −0.23 (−0.43 to −0.06) | 32% | 27% |
+| Seed 44 | +0.18 (+0.06 to +0.30) | −0.22 (−0.46 to +0.02) | 36% | 21% |
+
+The base writer's samples pass 58% of the time. Per writer sample, a
+sample that fails the initial checks counting 0, the three seeds gain
++0.02 (−0.09 to +0.13) over the base writer and +0.05 (−0.06 to +0.18) over
+the prompted writer. They trail D by 0.11 (−0.24 to +0.01). On the 4 dev
+tasks (reported, not a gate) 18 of seed 42's 64 samples pass (base 30, D
+seed 42 20), 17% of them copy designs.
+
+Split by design (computed after the results, `hist2_design_within.py`):
+
+| Comparison | Seed 42 | Seed 43 | Seed 44 |
+|---|---|---|---|
+| In-place programs − base writer's | +0.25 (+0.09 to +0.43) | +0.27 (+0.11 to +0.46) | +0.13 (+0.01 to +0.27) |
+| Copy programs − prompted writer's copy programs | −0.57 (3 tasks) | −0.52 (−0.79 to −0.29) | +0.15 (4 tasks) |
+
+What this says:
+
+- **The gain over the base writer is real and steady.** All three seeds
+  gain +0.17 to +0.19, and the pooled interval is narrow (+0.12 to +0.22).
+  D's three seeds ranged from +0.24 to +0.45.
+- **More pairs from more collections do not make it larger.** Almost four
+  times D's pairs give the same gain as one fresh collection (+0.03, −0.03 to
+  +0.12), and less than D. D's larger gain belongs to its collection, and
+  perhaps to the recipe having been chosen on it. It does not come from
+  the recipe or the number of pairs.
+- **The writers move away from copying.** Although the pairs favour the
+  copy design, only 21% to 27% of these writers' passing programs copy
+  (D seed 42 48%). Their in-place programs are easier to change than the
+  base writer's (+0.13 to +0.27), which is where the gain comes from, as
+  for D.
+- **Per sample, there is still no gain.** These writers pass the initial
+  checks 32% to 42% of the time against 58%. That cancels their gain on
+  programs that pass, as it did for the fresh writers.
+
 ## Limits
 
 - Two fresh collections and one training seed each: the seed spread of D
   (+0.24 to +0.45 against base) is as large as the gap between D and the
-  fresh writers, so the comparison with D rests on pooling.
+  fresh writers, so the comparison with D rests on pooling. The
+  three-collection writers, three seeds on all the pairs, give the same
+  answer.
 - D's recipe was chosen on the dev tasks with the original collection's
   pairs, so some of D's lead may be selection on that collection. The fresh
   writers had no such choice, so their gain is the cleaner estimate of what
@@ -156,4 +222,21 @@ PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py \
 PYTHONPATH=. ../.venv/bin/python design_classes.py --writer d_train=../configs/rtx5070_hist_train_hints2.yaml \
   --writer f16=../configs/rtx5070_hist_train_hints2_f16.yaml
 PYTHONPATH=. ../.venv/bin/python hist2_design_within.py
+```
+
+Three collections together (from `harness/`, then `scripts/` as above):
+
+```bash
+cat runs/rtx5070_pc/dpo/hist2_dpo{,_f16,_f32}.jsonl > runs/rtx5070_pc/dpo/hist2_dpo_all3.jsonl
+for s in 42 43 44; do   # writers hist2_rpo_d_all3, _all3_s43, _all3_s44
+  .venv/bin/python -m harness.train_dpo runs/rtx5070_pc/dpo/hist2_dpo_all3.jsonl \
+    --model <Qwen2.5-Coder-7B-Instruct> --output-dir <adapters>/<writer> \
+    --max-length 3200 --nll-weight 1 --learning-rate 3e-5 --epochs 3 --seed $s
+  # serve, then collect with configs/rtx5070_hist2_eval_<writer>.yaml
+done
+A=_hist2_rpo_d_all3,_hist2_rpo_d_all3_s43,_hist2_rpo_d_all3_s44
+PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group base=base --group all3=$A
+PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group d=_hist2_rpo_d,_hist2_rpo_d_s43,_hist2_rpo_d_s44 --group all3=$A
+PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group fresh=_hist2_rpo_d_f16,_hist2_rpo_d_f32 --group all3=$A
+PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group prompted=_hinted --group all3=$A
 ```

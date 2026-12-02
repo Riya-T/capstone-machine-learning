@@ -279,12 +279,17 @@ The fresh-collection replication of D is done too (finding 37,
 `harness/results/hist2_fresh.md`): the gain replicates on two new
 collections, at about half D's size.
 
-**Three collections together** (`/home/pc/run_all3.sh`, unit `all3`,
-planned in "Three collections together" below). D's recipe on the pairs of
-all three train collections (319 pairs), with seeds 42, 43 and 44, then
-the eval. Each seed takes about 7 hours: training (1.7 hours), export, and
-a 4-hour eval. The export's large temporary files go to D:, because E:,
-which holds the WSL disk, has only about 25 GB free.
+D's recipe on the pairs of all three collections is done too (finding 38):
+three seeds gain +0.17 over the base writer, no more than one fresh
+collection.
+
+**Correctness pairs added** (`/home/pc/run_all3c.sh`, unit `all3c`,
+planned in "Correctness pairs added" below, started 23:31 on 12-01). D's
+recipe on the 319 editing pairs plus 120 pairs of a passing over a failing
+program, with seeds 42, 43 and 44, then the eval. Each seed takes about 6
+to 7 hours: training (about 2.3 hours), export, and a 3- to 4-hour eval.
+The export's large temporary files go to D:, because E:, which holds the
+WSL disk, has only about 26 GB free.
 
 ### Words used in the rest of this report
 
@@ -1769,6 +1774,71 @@ their task's mean, as in D's. Details: `harness/results/hist2_fresh.md`.
   `/home/pc/run_all3.log`. If only some seeds finish before the report is
   due, the comparisons use the seeds that did, and say so.
 
+**Result: the same gain as one fresh collection, and steadier (2026-12-01).**
+All three seeds finished, from 06:37 to 23:21 on 12-01, with no
+infrastructure errors. Details: `harness/results/hist2_fresh.md`, "Three
+collections together".
+
+| Fixed comparison | Difference | 95% interval |
+|---|---:|---|
+| 1. All three (3 seeds) − base (8 tasks) | +0.17 | +0.12 to +0.22 |
+| 2. All three (3 seeds) − D, 3 seeds (7 tasks) | −0.19 | −0.39 to −0.01 |
+| 3. All three (3 seeds) − fresh, 2 draws (7 tasks) | +0.03 | −0.03 to +0.12 |
+| 4. All three (3 seeds) − prompted (8 tasks) | −0.35 | −0.58 to −0.12 |
+
+- **Reported alongside:**
+  - Each seed against the base writer: +0.17, +0.19 and +0.18, each
+    interval above 0. Against D with the same seed: −0.11, −0.23 and −0.22.
+  - 42%, 32% and 36% of samples pass the initial checks (base 58%).
+  - Copy designs are 24%, 27% and 21% of passing programs (D seed 42 48%).
+  - Per sample, the gain over base is +0.02 (−0.09 to +0.13), and over the
+    prompted writer +0.05 (−0.06 to +0.18).
+- **Computed after the results:** the in-place programs of the three seeds
+  score +0.25, +0.27 and +0.13 above the base writer's (D's seeds +0.47 to
+  +0.60, the fresh writers +0.10 and +0.19).
+
+### Correctness pairs added (2026-12-02, planned before the run)
+
+- **Why.** Every writer trained on editing pairs passes the initial checks
+  less often than the base writer: 32% to 42% of its samples, against 58%
+  (findings 37 and 38). That loss cancels the gain on programs that pass,
+  so per writer sample none of them gains. Can training keep the gain and
+  the pass rate?
+- **Pairs.** The 319 editing pairs of the three collections, plus 120
+  correctness pairs from the same train collections
+  (`scripts/correctness_pairs.py`): for each task with editing pairs, the
+  first 4 samples that fail the initial checks, each paired with a passing
+  program of the same task (the programs the editor worked on, taken in
+  turn). There are 32, 40 and 48 from the original draw, f16 and f32. In
+  the original draw, 32 samples have no recorded initial check and are
+  skipped. The plain prompt is used, as in the editing pairs. The failing
+  programs are mostly copy designs (98 of 120, against 61 of the 120
+  chosen), so these pairs also lean against the copy design. 439 pairs in
+  all (`runs/rtx5070_pc/dpo/hist2_dpo_all3c.jsonl`). The number per task
+  was fixed here and not tuned.
+- **Training.** D's recipe with nothing chosen again, seeds 42, 43 and 44:
+  `hist2_rpo_d_all3c`, `_all3c_s43`, `_all3c_s44`. The NLL term now also
+  falls on the passing programs of the correctness pairs.
+- **Dev.** Writer samples on the 4 dev tasks for seed 42, reported, not a
+  gate.
+- **Eval.** As for D: the 14B editor, the 10 eval tasks, and the 4 tasks'
+  files from before c066f99.
+- **Comparisons, fixed now** (mean per task over each group's writers,
+  `hist2_seed_pool.py`, paired task bootstrap):
+  1. With correctness pairs (3 seeds) − base writer, per writer sample (a
+     sample that fails the initial checks counts 0). (primary)
+  2. The same on programs that pass.
+  3. With − without correctness pairs (the three-collection writers, 3
+     seeds), per sample and on programs that pass.
+  4. With correctness pairs − D (3 seeds).
+  5. With correctness pairs − prompted writer.
+
+  Pass rates, copy shares and each seed against the base writer and
+  against the three-collection writer with the same seed are reported
+  alongside. Script: `/home/pc/run_all3c.sh`, log `/home/pc/run_all3c.log`.
+  If only some seeds finish before the report is due, the comparisons use
+  the seeds that did, and say so.
+
 ## Findings so far
 
 1. **No method changes how far the editor gets.** The five methods are
@@ -2066,6 +2136,22 @@ their task's mean, as in D's. Details: `harness/results/hist2_fresh.md`.
     and the fresh writers' gain is the cleaner estimate of what the recipe
     gives. Noah's +0.05 on the cluster is below both draws but in the same
     direction.
+38. **More pairs make the gain steadier, not larger.** D's recipe on the
+    pairs of all three collections (319 pairs, almost four times D's),
+    with three seeds, in tests fixed beforehand:
+    - It gains +0.17 (+0.12 to +0.22) over the base writer. Each seed's
+      interval is above 0, and the seeds agree (+0.17 to +0.19, against
+      +0.24 to +0.45 for D's).
+    - It gains no more than the fresh writers (+0.03, −0.03 to +0.12) and
+      less than D (−0.19, −0.39 to −0.01).
+    - Per sample it gains nothing (+0.02, −0.09 to +0.13): its samples
+      pass the initial checks 32% to 42% of the time, against 58%.
+
+    So the recipe reliably gives a gain of about 0.15 on programs that
+    pass. D's larger gain came from its own collection, and perhaps from
+    choosing the recipe on it. The writers copy less than D (21% to 27% of
+    passing programs), and their gain comes from in-place programs that
+    the editor finds easier to change than the base writer's.
 
 - **Testbed (the main question):** the diagnostics say the current tasks
   cannot show an effect, because the editor's randomness swamps the
@@ -2124,6 +2210,6 @@ their task's mean, as in D's. Details: `harness/results/hist2_fresh.md`.
 | Single-change program effects | `scripts/step_effects.py`; results in `harness/results/diagnostics.md` |
 | Label-noise control | `scripts/flip_pairs.py`, `scripts/static_ranking.py --score-noise`, `scripts/implicit_reward.py`; results in `harness/results/diagnostics.md` |
 | All-pairs editing writer | scorer rule `aggregate` (`harness/src/harness/collection/scorer.py`), `scripts/noise_ceiling.py`, `harness/configs/rtx5070_train_aggregate.yaml`, `rtx5070_dev_aggregate.yaml`, `rtx5070_eval_aggregate.yaml`, `rtx5070_eval_dpo_all.yaml`, `rtx5070_eval_radon_rel18_all.yaml` |
-| History suite | `harness/tasks/HISTORY_SUITE.md`, configs `rtx5070_hist*`, `train_dpo.py --nll-weight`, `scripts/design_classes.py`, `scripts/hist2_design_within.py`, `scripts/hist2_seed_pool.py`; results in `harness/results/hist2_eval.md`, `hist2_second_editor.md` (Phi-4) and `hist2_fresh.md` (fresh collections; configs `rtx5070_hist_train_hints2_f16.yaml`, `_f32.yaml`, `rtx5070_hist2_*_hist2_rpo_d_f16.yaml`, `_f32.yaml`) (second round: configs `rtx5070_hist_train_round2.yaml`, `rtx5070_hist2_train_round2_aggregate.yaml`, `rtx5070_hist2_*_hist2_r2*.yaml`) |
+| History suite | `harness/tasks/HISTORY_SUITE.md`, configs `rtx5070_hist*`, `train_dpo.py --nll-weight`, `scripts/design_classes.py`, `scripts/hist2_design_within.py`, `scripts/hist2_seed_pool.py`; results in `harness/results/hist2_eval.md`, `hist2_second_editor.md` (Phi-4) and `hist2_fresh.md` (fresh collections and all three together; configs `rtx5070_hist_train_hints2_f16.yaml`, `_f32.yaml`, `rtx5070_hist2_*_hist2_rpo_d_f16.yaml`, `_f32.yaml`, `_all3*.yaml`; correctness pairs `scripts/correctness_pairs.py`, configs `rtx5070_hist2_*_hist2_rpo_d_all3c*.yaml`) (second round: configs `rtx5070_hist_train_round2.yaml`, `rtx5070_hist2_train_round2_aggregate.yaml`, `rtx5070_hist2_*_hist2_r2*.yaml`) |
 | Controlled wallet pilot | `docs/wallet_pair_pilot/` |
 | Task checklist | `Task_list.md` |
