@@ -1715,7 +1715,7 @@ are in `harness/results/hist2_second_editor.md`.
 
 **Result: the gain replicates at half the size (2026-12-01).** The two
 collections ran from 10:43 on 11-30 to 06:27 on 12-01, with no
-infrastructure errors. They have 73 and 85 passing programs (D's had 74)
+infrastructure errors. They have 73 and 85 passing programs (D's had 84)
 and give 109 and 127 pairs (D's 83). In both, copy programs score above
 their task's mean, as in D's. Details: `harness/results/hist2_fresh.md`.
 
@@ -1838,6 +1838,299 @@ collections together".
   alongside. Script: `/home/pc/run_all3c.sh`, log `/home/pc/run_all3c.log`.
   If only some seeds finish before the report is due, the comparisons use
   the seeds that did, and say so.
+
+### Correctness pairs result (2026-12-02)
+
+All three seeds finished (`harness/results/hist2_fresh.md`, "Correctness
+pairs added"). The comparisons fixed before the run:
+
+1. **Per writer sample against the base writer (primary): no gain**, +0.00
+   (−0.08 to +0.08).
+2. On programs that pass: +0.06 (+0.01 to +0.11), 6 tasks.
+3. Against the same recipe without correctness pairs: −0.01 (−0.12 to
+   +0.07) per sample, −0.10 (−0.19 to +0.00) on programs that pass.
+4. Against D: −0.12 (−0.23 to −0.03) per sample, −0.31 (−0.52 to −0.13) on
+   programs that pass.
+5. Against the prompted writer: +0.04 (−0.04 to +0.13) per sample, −0.57
+   (−0.77 to −0.37) on programs that pass.
+
+Seeds 42 and 44 pass the initial checks almost as often as the base writer
+(56% and 54%, against 58%), seed 43 41%. None of their 241 passing eval
+programs is a copy design. So the pass rate comes back and the gain on
+programs that pass goes with it.
+
+### A design the system finds itself (2026-12-02, planned before the run)
+
+- **Why.** Every history-suite gain rests on a train collection drawn with
+  a worked example that we wrote. We chose its design after a probe had
+  shown that the editor adds undo to a program that keeps a copy of its
+  state and not to the writer's usual one. So a person picked the design
+  the pairs then favour. Can the pipeline find a useful design without
+  that step?
+- **Reflect** (`scripts/reflect_example.py`). The frozen 14B model (the
+  editor's model, temperature 0.7, fixed seeds) is shown programs of the
+  train tasks drawn with the plain prompt (the three train collections'
+  samples that got no example). For each program it sees the first change
+  of one sequence, the editor's attempt as a diff when it failed, and how
+  many of the change's hidden tests passed. Tasks where the same first
+  change worked for one plain program and failed for another come first
+  (a fixed shuffle), up to a fixed prompt budget. It is asked for a short
+  design rule and a small complete example class for a made-up
+  specification, the form of our example, naming no task, class, change
+  or undo. The hint is the first answer whose example parses and that
+  names none of those. Every attempt is logged in `results/reflect/`.
+- **Dev check (a gate, before the collection).** The base writer draws 8
+  samples per dev task, 6 of them with the hint, up to the initial checks.
+  The hint is used if at least 15% of its samples pass (ours: 4 of 18 on
+  three train tasks in its check, 33 of 192, 17%, over D's whole train
+  collection). Otherwise the next accepted answer is tried, up
+  to three. If none passes, no collection runs and that is the result.
+  The hinted programs' design classes are reported, not a gate.
+- **Collection.** D's train collection with the hint in place of ours: the
+  same 16 train tasks, 16 samples per task with the same sample seeds, the
+  hint for 3 of every 4 samples, the 14B editor with 5 turns and one trial
+  per sequence. The plain quarter repeats D's plain samples. Pairs by D's
+  rule (`rtx5070_hist2_train_reflect_aggregate.yaml`), plain prompt.
+- **Training.** D's recipe with nothing chosen again: `hist2_rpo_d_reflect`
+  with seed 42. Seeds 43 and 44 follow if they can finish before the
+  report is due.
+- **Eval.** As for D.
+- **Comparisons, fixed now** (paired task bootstrap; over seeds with
+  `hist2_seed_pool.py` if more than one seed finishes):
+  1. Found-design writer − base writer, on programs that pass. (primary)
+  2. The same per writer sample.
+  3. Found-design writer − D (same seeds), on programs that pass: is the
+     found design as useful as ours?
+  4. Found-design writer − prompted writer, per writer sample.
+
+  The hint in full, its design classes in the train collection and on
+  eval, and pass rates are reported alongside. If 1 excludes 0, the
+  method works without a person choosing the design. Script:
+  `/home/pc/run_reflect.sh`, log `/home/pc/run_reflect.log`.
+- **Hint and gate (2026-12-02, 20:18).** The first three answers named undo
+  and were rejected; the fourth (attempt 3) was accepted
+  (`harness/results/reflect/`). Its rule speaks of "a consistent state
+  before and after any operation" and of "transactional approaches where
+  multiple operations can be attempted and rolled back", but its example
+  class is an ordinary in-place class (public attributes, a list for the
+  order, no copy, no record of operations). The dev gate passed: 11 of 24
+  hinted samples pass the initial checks (46%, bar 15%). All 13 passing
+  dev programs are in-place programs. The train collection started at
+  20:18 and was paused at 20:21 for the two probes below. It resumes from
+  the store after them, unchanged (`/home/pc/run_reflect_main.sh`).
+
+### Why the trained writer's copy programs edit worse (2026-12-02, probe planned before the run)
+
+- **The puzzle.** Within tasks, every trained writer's programs that our
+  classifier calls copy designs score well below the prompted writer's copy
+  programs (D seeds 42, 43, 44: −0.49, −0.15, −0.26; the fresh and
+  three-collection writers alike).
+- **What the programs show (post hoc, `scripts/nesting_probe.py observe`).**
+  The prompted writer's copy programs are copy designs: every
+  state-changing method works on a deep copy of one state object and keeps
+  it at the end. D's "copy" programs are not. In about 1 of their 4
+  state-changing methods they copy a collection only to loop over it,
+  while a composite method (consolidate, close_x, move_all) calls the
+  class's own public state-changing methods (withdraw, deposit). Call such
+  a program *nested*. Over every history-suite eval writer, when a
+  sequence reaches the undo change, undo works in 2 of 631 trials on nested
+  programs, against 213 of 920 (23%) on the others. Within writer and task, nested
+  programs do worse at undo by 0.42 (0.33 to 0.51) on the trained writers
+  and score 0.71 (0.53 to 0.89) lower. Holding nesting fixed, the copy label
+  makes no difference (−0.07, −0.33 to +0.20, among programs that are not
+  nested). 74% of D's copy-labelled trials are nested, against 32% of its
+  in-place ones. That is the gap.
+- **Hypothesis.** Nesting causes the undo failures. When the editor makes
+  the public methods undoable, a composite call is recorded as several
+  calls, and one undo takes back only the last of them.
+- **Probe (`scripts/nesting_probe.py prepare`, `run`, `report`).** D's
+  nested eval programs (seeds 42, 43, 44; passing, edited), at most 6 per
+  task in a fixed random order. Each gets two variants that differ only in
+  which method the composite methods call. Every public state-changing
+  method that another method calls is split into a public method that only
+  forwards its arguments and a private method holding the original body.
+  - **Placebo:** the composite methods still call the public method, so
+    the program stays nested.
+  - **Treatment:** they call the private method, so it is not nested.
+
+  Both variants must pass the task's initial checks. Programs that cannot
+  be split mechanically are left out and counted.
+- **Editor.** The history-suite eval editor (`rtx5070_hist2_eval.yaml`: the
+  14B editor, 5 turns). It does the first change of sequence s1, which is
+  the undo change on every eval task, once per variant. Both variants of a
+  program get the same seed.
+- **Comparisons, fixed now:**
+  1. Treatment − placebo, the share of programs whose undo works, paired
+     by program, with a 95% bootstrap over tasks and an exact sign test on
+     the discordant programs (primary). If the interval is above 0, nesting
+     causes the failures.
+  2. Descriptive: the placebo against the stored eval trials of the same
+     programs (expected about equal), and the hidden undo tests each
+     variant fails most often (expected for the placebo: undo of a
+     composite call as one call).
+- **Timing.** It runs before the found-design run's train collection,
+  which is paused and resumed unchanged. Script `/home/pc/run_nesting.sh`.
+- **A second property (post hoc, found while the probe ran).** Nesting
+  doesn't explain why some trained writers beat others. Undo works on the
+  non-nested programs of D and the second-round writers in 33% to 58% of
+  trials, and on those of the fresh, three-collection and correctness-pair
+  writers in 0% to 22%. The difference that stands out is where the state
+  lives. Among non-nested programs, the trained writers' programs whose
+  state attributes are all private (`self._vaults`) get undo in 182 of 454
+  trials (40%), and those with a public one (`self.vaults`) in 17 of 330
+  (5%). The base
+  writer never makes them private and never gets undo. Within writer and
+  task the difference is smaller: +0.13 (+0.04 to +0.23) for undo and +0.19
+  (+0.02 to +0.39) for the score, over 29 cells. (Corrected on 2026-12-03:
+  the first count, 175 of 426 against 17 of 326, left out the 4 tasks that
+  need their earlier files.) Across the 17 eval
+  writers, the share of a writer's trials on programs that are both not
+  nested and private goes with its mean score (correlation 0.86): 0% for
+  the base writer (0.30), 2% to 11% for the correctness-pair writers (0.26
+  to 0.41), 28% to 38% for the three-collection writers (0.48 to 0.54),
+  31% to 54% for D (0.59 to 0.75) and 53% to 64% for the second round (0.73
+  to 0.87).
+- **Second probe (`nesting_probe.py --kind privacy`), fixed now.**
+  - **Programs:** not nested, with every state attribute (the ones
+    `__init__` sets on self) public, from every writer but the prompted one,
+    at most 3 per task in the same fixed order. Programs that reach
+    attributes by name (getattr, `__dict__`) are left out.
+  - **Arms:** the original, and the same program with a leading underscore
+    added to every state attribute and nothing else changed. Both must pass
+    the initial checks.
+  - **Run:** the same editor, step and seeding as the first probe.
+  - **Comparison:** private − original, the share of programs whose undo
+    works, paired, with the same bootstrap and sign test. If the interval
+    is above 0, private state helps the editor add undo. If not, privacy
+    only marks something else the trained writers learned.
+
+  It runs right after the first probe, then the found-design run resumes.
+- **Nesting probe result (22:00).** Undo works on 0 of 30 programs in both
+  arms: treatment − placebo +0.00 (+0.00 to +0.00), no discordant programs,
+  sign test p = 1. The stored eval trials of the same programs: also 0 of
+  30. The hypothesis as stated is not supported. Having the composites call
+  a private method instead of the public one does not help.
+  - **How strong the null is.** 28 of the 30 treated programs are both not
+    nested and private. That is the group with the best stored undo rate.
+    On the same tasks, the trained writers' not-nested private programs
+    get undo often enough that about 12 of the 24 comparable treated
+    programs (11.7) should have worked (canal_locks has no such programs).
+    If they behaved like those programs, the chance of 0 is about 5 in 100
+    million. The treated programs behave like nested ones.
+    (`scripts/undo_designs.py stored`.)
+  - **One difference (descriptive, not fixed in advance).** The editor got
+    its visible checks to pass on 14 treated programs against 7 placebo (9
+    programs one way, 2 the other, sign test p = 0.07). The hidden undo
+    tests then failed.
+- **What the editor wrote (post hoc).** Two sources: the editor's last
+  answer in every probe trial, and the program after the undo step in every
+  stored eval trial.
+  - **The undo design decides it.** Over all eval writers, undo works almost
+    only when the editor saves a copy of the whole state and assigns it back
+    on undo: 194 of 407 trials (48%) on not-nested private programs, 18 of
+    217 (8%) on not-nested public ones. When it instead undoes by doing the
+    opposite operation or by fixing single entries, undo works in 1 of 496
+    trials. On nested programs even the whole-state copy fails (2 of 421).
+    (`scripts/undo_designs.py stored`.)
+  - **In the probe itself.** The editor wrote the whole-state copy for 20
+    placebo and 17 treated programs and failed with it every time
+    (`undo_designs.py probe`; the edited programs were saved by replaying
+    the cached answers with `nesting_probe.py run --replay`, which gave the
+    same 60 outcomes).
+  - **Where the save goes.** The treated programs fail in two ways:
+    - The editor puts the "save the state" line into the private body
+      (`_withdraw`, `_deposit`), so one composite call saves several times.
+    - It puts the line first in the one-line public method that forwards
+      to the private one. The checks now sit inside the private method, so
+      calls that fail are recorded as well.
+  - **The pattern.** The editor adds one save line to each method that holds
+    the state-changing code, after that method's own checks. That works when
+    every public method holds its own checks and changes and calls no other
+    state-changing method.
+  - **Why the stored data can't separate the two.** None of the 528 stored
+    programs that are not nested has a public method calling a private
+    state-changing method. "Built from other state-changing calls" and
+    "nested" always go together, and the rename only moved the call.
+- **Privacy probe result (23:27).** Undo works on 1 of 28 originals and 3
+  of 28 private variants: private − original +0.07 (+0.00 to +0.17), 3
+  programs one way and 1 the other, sign test p = 0.63. The interval is
+  not above 0, so by the rule fixed beforehand private state does not help
+  the editor add undo. All 4 successes are on programs of one
+  correctness-pair writer (seed 42): private on grain_silos, coin_vaults
+  and server_racks, original on another grain_silos program. The
+  stored eval trials of the originals: 0 of 28. Like nesting, privacy marks
+  something else the stronger writers learned: renaming the attributes
+  does not give a program what those writers' private programs have.
+- **Third probe (`nesting_probe.py --kind inline`), fixed before the run.**
+  - **Hypothesis:** undo fails because the composite methods are built from
+    calls to other state-changing methods, public or private, not because
+    the calls go through the public interface.
+  - **Programs:** the nesting probe's 30, where each called method can be
+    pasted in mechanically: simple arguments, no return before the end.
+    26 qualify; 4 are left out because they return early.
+  - **Arms:**
+    - **Placebo:** the nesting probe's placebo, the same file. Its editor
+      answers replay from the cache.
+    - **Inlined:** the original program, with every statement in a public
+      method that calls another state-changing method replaced by that
+      method's code, arguments filled in. Private helpers that nothing
+      calls any more are removed. The rest of the text is unchanged. The
+      program gets longer, since checks are repeated.
+
+    Both arms must pass the initial checks.
+  - **Run:** the same editor and step, and the same seed per program as the
+    nesting probe.
+  - **Comparisons:**
+    1. Inlined − placebo, the share of programs whose undo works, paired,
+       with the same bootstrap over tasks and exact sign test (primary). If
+       the interval is above 0, building composites from other
+       state-changing methods causes the failures.
+    2. Descriptive: the inlined programs against the treatment and the
+       stored eval trials of the originals, and the hidden tests that fail.
+       If the hypothesis holds, the inlined rate should come near the rate
+       of not-nested private programs on these tasks (about 45%).
+  - **Timing:** right after the privacy probe (about 50 minutes); then the
+    found-design run resumes.
+- **Inline probe result (2026-12-03, 00:04).** Undo works on 10 of the 26
+  inlined programs and on none of the placebos: inlined − placebo +0.38
+  (+0.10 to +0.58), 10 programs one way and none the other, sign test p =
+  0.002. The interval is above 0: building composites from calls to other
+  state-changing methods causes the failures.
+  - **Close to the prediction.** 38%, against about 45% for not-nested
+    private programs on these tasks.
+  - **Spread over tasks and seeds.** coin_vaults and grain_silos 4 of 6
+    each, spare_parts 1 of 2, museum_galleries 1 of 6, none on the 3
+    canal_locks programs or the single programs of three tasks. D seeds
+    42, 43 and 44: 5 of 9, 3 of 11, 2 of 6.
+  - **The other controls on the same 26.** The placebo replayed from the
+    cache gives the nesting probe's outcomes exactly. The rename
+    (treatment) gets 0 of 26 and the stored eval trials of the originals 0
+    of 26.
+  - **What changed in the editor's answers.** It chose the whole-state copy
+    about as often (19 of 26 inlined, 18 of 26 placebo). On the inlined
+    programs that copy worked 10 times out of 19; on the placebos never.
+    It ran out of turns on 5 inlined programs against 20 placebos, and 8
+    of the 10 successes took a single answer.
+  - **Not separated:** the inlined programs are longer, since each
+    composite repeats the checks it used to call.
+- **What this says.** The editor adds undo in one way: a save of the whole
+  state in each method that holds state-changing code, after that
+  method's checks. That works when each public method does its own work.
+  It breaks when a composite does its work by calling other
+  state-changing methods, whether public or private: the composite then
+  saves several times per call, or saves before checks that now sit in
+  the method it calls. Our first hypothesis named the right structure but
+  the wrong feature of it: the calls going through the public interface.
+  - **What stays open.** Private state is a marker of the stronger
+    writers' programs, not a cause the editor responds to. The
+    correctness-pair writers rarely nest (13% to 30% of their trials), but
+    60% to 86% of their trials are on not-nested programs with public
+    state. Undo works on 5% of those, and adding underscores barely helps.
+    What else those programs lack is not identified. So composition
+    explains why D's "copy" programs fail, not why the correctness-pair
+    writers lost their gain.
+  - **Scripts:** `nesting_probe.py observe` and `--kind
+    nesting|privacy|inline`, `undo_designs.py`.
 
 ## Findings so far
 
@@ -2152,6 +2445,35 @@ collections together".
     choosing the recipe on it. The writers copy less than D (21% to 27% of
     passing programs), and their gain comes from in-place programs that
     the editor finds easier to change than the base writer's.
+39. **Correctness pairs bring the pass rate back and take the gain with
+    them.** Adding 120 pairs of a passing over a failing program of the
+    same task to the 319 editing pairs, with three seeds, in tests fixed
+    beforehand:
+    - Per sample, the primary test, nothing is gained over the base writer
+      (+0.00, −0.08 to +0.08).
+    - On programs that pass the gain shrinks to +0.06 (+0.01 to +0.11),
+      from +0.17 without them.
+    - Two seeds pass the initial checks about as often as the base writer
+      (56% and 54% against 58%), and no seed writes a single copy program.
+
+    Every history-suite writer so far trades pass rate for ease of change,
+    and correctness pairs move along that trade-off instead of escaping it.
+40. **Undo fails when a composite method is built from the class's other
+    state-changing methods.** Over every history-suite writer, undo works
+    in 2 of 631 trials on programs whose composite methods call another
+    public state-changing method, against 213 of 920 otherwise. Three
+    probes edit programs in one respect, fixed beforehand:
+    - Routing the composite's calls through private copies of the methods
+      changes nothing (0 and 0 of 30).
+    - Making the state attributes private changes little (1 and 3 of 28).
+    - Pasting the called methods' code into the composite gives undo on
+      10 of 26 programs, against 0 of 26 (+0.38, +0.10 to +0.58, sign
+      test p = 0.002).
+
+    The editor saves the whole state once in each method that holds
+    state-changing code, which works only when each public method does its
+    own work. This is why the trained writer's "copy" programs edit worse:
+    74% of them are built this way, against 32% of its in-place ones.
 
 - **Testbed (the main question):** the diagnostics say the current tasks
   cannot show an effect, because the editor's randomness swamps the
@@ -2193,7 +2515,8 @@ collections together".
 |---|---|
 | Results pages | `harness/results/` |
 | Figures | `harness/results/figures/` (PNG and SVG), made by `scripts/report_figures.py` from the store and the saved implicit-reward files: the five methods, the variance split, the label-noise control, the held-out editing pairs |
-| Every preference pair | `harness/data/`: `train-v1` (the training pairs of dpo3 and the baselines), `pairs-karin-v1` (every collection's pairs, one file per config), `label-noise-v1` (the label-noise control); see `harness/data/README.md` |
+| Every preference pair | `harness/data/`: `train-v1` (the training pairs of dpo3 and the baselines), `pairs-karin-v1` (every collection's pairs, one file per config), `label-noise-v1` (the label-noise control), `editing-all-v1` (every editing pair), `history-v1` (every history-suite training file); see `harness/data/README.md` |
+| Why some programs take undo and others don't | `harness/results/undo_mechanism.md`; `scripts/nesting_probe.py` (observational split; nesting, privacy and inline probes) and `scripts/undo_designs.py` (the editor's undo designs); variants, trials and edited programs in `harness/results/nesting_probe/`, `privacy_probe/` and `inline_probe/` |
 | Task documentation and every task fix | `harness/tasks/FAMILIES.md` |
 | Decisions that differ from the proposal | README, "Changes from the proposal" |
 | Training, export and baselines | README, "DPO training", "Serving the trained writer", "Static-ranking baseline", "Correctness-only baseline" |

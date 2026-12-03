@@ -3,17 +3,18 @@
 Reads the store only. For each writer of the history-suite eval (base, the
 prompted control, D with seeds 42, 43 and 44, the second-round writer with
 seeds 42, 43 and 44, the correctness-only control, D's recipe on the
-two fresh train collections f16 and f32, and D's recipe on the pairs of
-all three collections with seeds 42, 43 and 44) it
+two fresh train collections f16 and f32, D's recipe on the pairs of
+all three collections with seeds 42, 43 and 44, and the same with 120
+correctness pairs added, seeds 42, 43 and 44) it
 puts each edited passing program in a design class (`design_classes.py`)
 and prints, per task, the mean score of each class (changes done before
 the first failure, mean over sequences and repetitions). Then it compares
 one writer's programs of one class with another writer's programs of a
 class, on the tasks where both have such programs, with the paired task
 bootstrap of `eval_compare.py`. Post hoc for seeds 42 and 43 of D, the
-fresh writers and the three-collection writers; fixed before the run for D
-seed 44 and the second-round writers. See results/hist2_eval.md and
-results/hist2_fresh.md.
+fresh writers, the three-collection writers and the correctness-pair
+writers; fixed before the run for D seed 44 and the second-round writers.
+See results/hist2_eval.md and results/hist2_fresh.md.
 
 Usage (from harness/scripts, inside WSL):
     PYTHONPATH=. ../.venv/bin/python hist2_design_within.py
@@ -50,8 +51,14 @@ WRITERS = {
     "a42": "_hist2_rpo_d_all3",
     "a43": "_hist2_rpo_d_all3_s43",
     "a44": "_hist2_rpo_d_all3_s44",
+    "c42": "_hist2_rpo_d_all3c",
+    "c43": "_hist2_rpo_d_all3c_s43",
+    "c44": "_hist2_rpo_d_all3c_s44",
 }
-TRAINED = ("d42", "d43", "d44", "r2", "r2s43", "r2s44", "f16", "f32", "a42", "a43", "a44")
+TRAINED = (
+    *("d42", "d43", "d44", "r2", "r2s43", "r2s44", "f16", "f32"),
+    *("a42", "a43", "a44", "c42", "c43", "c44"),
+)
 COMPARISONS = (
     *((w, "plain", "base", "plain") for w in (*TRAINED, "control")),
     *((w, "snapshot", "prompted", "snapshot") for w in TRAINED),

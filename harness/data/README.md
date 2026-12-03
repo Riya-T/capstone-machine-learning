@@ -245,6 +245,27 @@ done
 | `editing_dev_all.jsonl` | 98 | the base writer's dev-task pairs (7 tasks), for testing; never trained on |
 | `editing_eval_all.jsonl` | 298 | the base writer's eval-task pairs (16 tasks), for testing; never trained on |
 
+## The history suite: history-v1
+
+Every training file of the history-suite writers (`tasks/HISTORY_SUITE.md`,
+`results/hist2_eval.md`, `results/hist2_fresh.md`), added on 2026-12-02
+with `.venv/bin/python -m harness.datasets add history-v1 <files>` from
+`runs/rtx5070_pc/dpo/`. All pairs use the plain writer prompt; the train
+collections' samples were drawn with the worked example for 3 of every 4
+samples.
+
+| File | Rows | What it is |
+|---|---:|---|
+| `hist2_dpo.jsonl` | 83 | **the first round's pairs (writer D, seeds 42, 43, 44)**: every unequal pair of mean editing scores in `configs/rtx5070_hist_train_hints2.yaml`, rule of `rtx5070_hist2_train_aggregate.yaml` |
+| `hist2_r2.jsonl` | 171 | the second round's pairs: D seed 42's own plain-prompt samples on the train tasks, every unequal pair |
+| `hist2_dpo_f16.jsonl`, `hist2_dpo_f32.jsonl` | 109, 127 | the same rule on the two fresh draws of the first round's collection (samples 16 to 31 and 32 to 47) |
+| `hist2_corr.jsonl`, `hist2_corr_f16.jsonl`, `hist2_corr_f32.jsonl` | 32, 40, 48 | correctness pairs (`scripts/correctness_pairs.py`): a passing program over a failing one of the same task, 4 per task, from the three collections |
+| `hist2_sft.jsonl` | 83 | the correctness-only control's training programs: the first 8 passing programs per task of the first round's train collection, in sample order (both designs, plain prompt), for fine-tuning without the editing outcomes |
+
+The three-collection writers trained on `hist2_dpo.jsonl`,
+`hist2_dpo_f16.jsonl` and `hist2_dpo_f32.jsonl` joined (319 pairs); the
+correctness-pair writers on those plus the three `hist2_corr` files (439).
+
 ## The rules
 
 - **Files are never replaced.** Writing different content under a name a

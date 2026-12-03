@@ -87,10 +87,12 @@ def history_figure(out: Path) -> None:
         ("DPO+NLL, first round (Qwen editor)", 0.34, 0.17, 0.53, BLUE),
         ("DPO+NLL, second round (Qwen editor)", 0.54, 0.32, 0.77, ORANGE),
         ("Fresh collections, pooled (Qwen editor)", 0.15, 0.06, 0.25, TEAL),
+        ("All three collections (Qwen editor)", 0.17, 0.12, 0.22, TEAL),
+        ("All three + correctness pairs (Qwen editor)", 0.06, 0.01, 0.11, TEAL),
         ("DPO+NLL, first round (Phi-4 editor)", 0.28, 0.20, 0.37, BLUE),
         ("DPO+NLL, second round (Phi-4 editor)", 0.68, 0.40, 1.06, ORANGE),
     ]
-    fig, ax = plt.subplots(figsize=(10, 3.8))
+    fig, ax = plt.subplots(figsize=(10, 1.2 + 0.55 * len(rows)))
     ys = list(range(len(rows)))[::-1]
     for y, (_, estimate, low, high, color) in zip(ys, rows, strict=True):
         forest_point(ax, y, estimate, low, high, color, f"+{estimate:.2f}")

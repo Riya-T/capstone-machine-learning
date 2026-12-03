@@ -32,7 +32,7 @@ together, with three seeds ("Three collections together" below).
 
 | Collection | Run | Passing programs | Copy designs among them | Pairs |
 |---|---|---:|---:|---:|
-| Original (D) | – | 74 | 45% | 83 |
+| Original (D) | – | 84 | 45% | 83 |
 | f16 | 20261130T184304Z-d30ccc | 73 | 52% | 109 |
 | f32 | 20261201T042214Z-b0c8df | 85 | 59% | 127 |
 
@@ -179,6 +179,64 @@ What this says:
   checks 32% to 42% of the time against 58%. That cancels their gain on
   programs that pass, as it did for the fresh writers.
 
+## Correctness pairs added
+
+The same 319 editing pairs plus 120 correctness pairs from the same three
+train collections (`scripts/correctness_pairs.py`): for each task with
+editing pairs, the first 4 samples that fail the initial checks, each
+paired with a passing program of the task. That makes 439 pairs
+(`runs/rtx5070_pc/dpo/hist2_dpo_all3c.jsonl`). 98 of the 120 failing
+programs are copy designs, so these pairs also lean against copying. D's
+recipe, seeds 42, 43 and 44: `hist2_rpo_d_all3c`, `_all3c_s43`,
+`_all3c_s44`. The plan and comparisons were fixed before the run
+(`docs/progress_report.md`, "Correctness pairs added", 2026-12-02). Each
+seed trained for 2.3 hours. Eval runs 20261202T103347Z-b11b01,
+20261202T182903Z-4198ad (seed 43, resumed after a failed export) and
+20261202T235632Z-89ca0a have 182, 105 and 167 editing steps, with no
+infrastructure errors.
+
+| Comparison (fixed before the run) | Tasks | Difference | 95% interval |
+|---|---:|---:|---|
+| 1. With correctness pairs (3 seeds) − base, per writer sample (primary) | 10 | +0.00 | −0.08 to +0.08 |
+| 2. The same on programs that pass | 6 | +0.06 | +0.01 to +0.11 |
+| 3a. With − without (three-collection writers), per sample | 10 | −0.01 | −0.12 to +0.07 |
+| 3b. With − without, on programs that pass | 6 | −0.10 | −0.19 to +0.00 |
+| 4a. − D (3 seeds), per sample | 10 | −0.12 | −0.23 to −0.03 |
+| 4b. − D, on programs that pass | 6 | −0.31 | −0.52 to −0.13 |
+| 5a. − prompted, per sample | 10 | +0.04 | −0.04 to +0.13 |
+| 5b. − prompted, on programs that pass | 6 | −0.57 | −0.77 to −0.37 |
+
+Pooled comparisons on programs that pass use the 6 tasks where every
+writer of both groups has an edited program.
+
+Reported alongside:
+
+| Writer | − base | − three collections, same seed | Samples passing (10 tasks) | Copy designs among them |
+|---|---|---|---:|---:|
+| Seed 42 | +0.11 (+0.02 to +0.18) | −0.03 (−0.19 to +0.10) | 56% | 0% |
+| Seed 43 | +0.08 (−0.08 to +0.24) | −0.18 (−0.35 to −0.01) | 41% | 0% |
+| Seed 44 | +0.09 (−0.00 to +0.21) | −0.08 (−0.16 to −0.01) | 54% | 0% |
+
+On the 4 dev tasks (reported, not a gate) 27 of seed 42's 64 samples pass
+(base 30, three-collection seed 42 18), none of them copy designs. Within
+tasks (`hist2_design_within.py`), their in-place programs score +0.11,
++0.08 and +0.09 above the base writer's.
+
+What this says:
+
+- **The pass rate comes back, but the gain goes.** Two of the three seeds
+  pass the initial checks about as often as the base writer (56% and 54%,
+  against 58%; the three-collection writers 32% to 42%). Their gain on
+  programs that pass shrinks to +0.06, about a third of the
+  three-collection writers' +0.17, so per sample nothing is gained (+0.00).
+- **The writers stop copying altogether.** None of their 241 passing eval
+  programs is a copy design. The correctness pairs mostly reject failing
+  copy programs, and the writers drop the design along with the failures.
+- **Training on a rule for correct code and on the editor's preferences
+  pull apart here.** Every history-suite writer so far trades pass rate
+  for ease of change. Adding correctness pairs moves along that trade-off;
+  it does not get both.
+
 ## Limits
 
 - Two fresh collections and one training seed each: the seed spread of D
@@ -239,4 +297,29 @@ PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group base=base --group al
 PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group d=_hist2_rpo_d,_hist2_rpo_d_s43,_hist2_rpo_d_s44 --group all3=$A
 PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group fresh=_hist2_rpo_d_f16,_hist2_rpo_d_f32 --group all3=$A
 PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group prompted=_hinted --group all3=$A
+```
+
+Correctness pairs added (from `harness/`, then `scripts/` as above):
+
+```bash
+P=runs/rtx5070_pc/dpo
+uv run python scripts/correctness_pairs.py --config configs/rtx5070_hist_train_hints2.yaml \
+  --tasks-from $P/hist2_dpo.jsonl --out $P/hist2_corr.jsonl
+for f in f16 f32; do
+  uv run python scripts/correctness_pairs.py --config configs/rtx5070_hist_train_hints2_$f.yaml \
+    --tasks-from $P/hist2_dpo_$f.jsonl --out $P/hist2_corr_$f.jsonl
+done
+cat $P/hist2_dpo_all3.jsonl $P/hist2_corr.jsonl $P/hist2_corr_f16.jsonl $P/hist2_corr_f32.jsonl \
+  > $P/hist2_dpo_all3c.jsonl   # 439 pairs
+for s in 42 43 44; do   # writers hist2_rpo_d_all3c, _all3c_s43, _all3c_s44
+  .venv/bin/python -m harness.train_dpo runs/rtx5070_pc/dpo/hist2_dpo_all3c.jsonl \
+    --model <Qwen2.5-Coder-7B-Instruct> --output-dir <adapters>/<writer> \
+    --max-length 3200 --nll-weight 1 --learning-rate 3e-5 --epochs 3 --seed $s
+  # serve, then collect with configs/rtx5070_hist2_eval_<writer>.yaml
+done
+C=_hist2_rpo_d_all3c,_hist2_rpo_d_all3c_s43,_hist2_rpo_d_all3c_s44
+PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group base=base --group all3c=$C
+PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group all3=$A --group all3c=$C
+PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group d=_hist2_rpo_d,_hist2_rpo_d_s43,_hist2_rpo_d_s44 --group all3c=$C
+PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group prompted=_hinted --group all3c=$C
 ```

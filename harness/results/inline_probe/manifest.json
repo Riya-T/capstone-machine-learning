@@ -1,0 +1,320 @@
+{
+ "kind": "inline",
+ "arms": [
+  "placebo",
+  "inlined"
+ ],
+ "programs": [
+  {
+   "task": "coin_vaults",
+   "candidate": "a582fd4bf478106d913bb5c39c3bb6bdeb29257bcea3c08582c371354b2f5261",
+   "writer": "_hist2_rpo_d_s44",
+   "file": "vaults.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "deposit",
+    "withdraw"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "grain_silos",
+   "candidate": "978a8787835925eb1d59e80a99e9f14cd34e32da4351eb362943cf9e7bddca6a",
+   "writer": "_hist2_rpo_d",
+   "file": "silos.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "load",
+    "unload"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "server_racks",
+   "candidate": "1a3a11b376f8bbee06132cfd17c4bc83a566484a789042ce8c3d8f3ed589b392",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "racks.py",
+   "copy_label": "plain",
+   "changed": [
+    "migrate_all"
+   ],
+   "stored_s1_step1": "fail_new"
+  },
+  {
+   "task": "grain_silos",
+   "candidate": "6f511e9020452f86356daa5061ffdf1812a36be431ce36d45d8c2ae896a67021",
+   "writer": "_hist2_rpo_d",
+   "file": "silos.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "load",
+    "unload"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "tour_itineraries",
+   "candidate": "3d37f9fd623a59ad1cbe152ceb523b8531ce00ccbf98115cd3fc1336121163a0",
+   "writer": "_hist2_rpo_d",
+   "file": "tours.py",
+   "copy_label": "plain",
+   "changed": [
+    "add_city",
+    "remove_city"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "canal_locks",
+   "candidate": "7744a8f21eb390a3192d44687aa6dd395b0a99819ade18ea319f128de40e5cc0",
+   "writer": "_hist2_rpo_d_s44",
+   "file": "canals.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "close_lock",
+    "connect",
+    "disconnect"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "coin_vaults",
+   "candidate": "c7f55733b4ba42c4fa68daf58c61e0fc13045b8473b3376ba1df4beb47e5e77b",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "vaults.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "deposit",
+    "withdraw"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "museum_galleries",
+   "candidate": "6cfd250eed81ae3e1d154d0245b935d8f5e0dff4ff9249bcc0b1204e4e1e5ddc",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "museum.py",
+   "copy_label": "plain",
+   "changed": [
+    "hang",
+    "take_down"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "grain_silos",
+   "candidate": "47af39f205352718234f1cec3fc0eb6ffad54c993f79f556be5026421d7c81ad",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "silos.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "load",
+    "unload"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "museum_galleries",
+   "candidate": "ccc77c8dcfb2e1ac4155242927da94dd67bfa85fa6e8bc605baa82adf2780ad2",
+   "writer": "_hist2_rpo_d",
+   "file": "museum.py",
+   "copy_label": "plain",
+   "changed": [
+    "hang",
+    "take_down"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "rehearsal_setlists",
+   "candidate": "71e1a6837072a5db9c9d91002d888d69e5064db763256ea1f3f2ba7dd3468541",
+   "writer": "_hist2_rpo_d",
+   "file": "setlists.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "remove_song"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "museum_galleries",
+   "candidate": "175d8119a0f198ca1050414e549bf97541fcac8716c715e4cf8ebcc12e29c001",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "museum.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "hang",
+    "take_down"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "museum_galleries",
+   "candidate": "a89351333af0ce81185ea9eaaf4048446a69c3610da90c1e1c969931b09000f3",
+   "writer": "_hist2_rpo_d_s44",
+   "file": "museum.py",
+   "copy_label": "plain",
+   "changed": [
+    "hang",
+    "take_down"
+   ],
+   "stored_s1_step1": "fail_new"
+  },
+  {
+   "task": "canal_locks",
+   "candidate": "6c7fea98bbf9d5cefba16082c538e7a43e7cc5a8c7d5491184f643a9fd4d39aa",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "canals.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "close_lock",
+    "connect",
+    "disconnect"
+   ],
+   "stored_s1_step1": "fail_new"
+  },
+  {
+   "task": "spare_parts",
+   "candidate": "089f869e086373d61bb9fd107169cfc1f593b24cf448337fea039aa51090ed21",
+   "writer": "_hist2_rpo_d",
+   "file": "parts.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "stock"
+   ],
+   "stored_s1_step1": "fail_new"
+  },
+  {
+   "task": "museum_galleries",
+   "candidate": "82496dca1de8d4c911697052e2b71a71381127cd602d87fd91f68e63158c5f2c",
+   "writer": "_hist2_rpo_d_s44",
+   "file": "museum.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "hang",
+    "take_down"
+   ],
+   "stored_s1_step1": "fail_new"
+  },
+  {
+   "task": "spare_parts",
+   "candidate": "dcb1132db3d27e0c6f822c13998b28def52da235ec65fdf998bd47f812d043e2",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "parts.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "scrap_bin"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "museum_galleries",
+   "candidate": "d4badc0bb691bb6cb8056f6b5a56bfa43f898257e84acd56765acf17d90fd4df",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "museum.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "hang",
+    "take_down"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "canal_locks",
+   "candidate": "adb6cc7a632282cb7d50d6dce821f44b70ec0db41046558371668141123bf020",
+   "writer": "_hist2_rpo_d_s44",
+   "file": "canals.py",
+   "copy_label": "plain",
+   "changed": [
+    "close_lock",
+    "connect",
+    "disconnect"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "grain_silos",
+   "candidate": "949d08ad5660348221153c89fe1aaf2c2d353e31911dd92942f6692b2fdacec5",
+   "writer": "_hist2_rpo_d",
+   "file": "silos.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "load",
+    "unload"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "coin_vaults",
+   "candidate": "41d88784e0e404cbda2234c23ba8278920eaaf58820488ce564f88a6645cb920",
+   "writer": "_hist2_rpo_d",
+   "file": "vaults.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "deposit",
+    "withdraw"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "grain_silos",
+   "candidate": "92cdf23b79033e73504105644900841452001cf8c1047806584ccede894bd9e4",
+   "writer": "_hist2_rpo_d_s44",
+   "file": "silos.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "load",
+    "unload"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "coin_vaults",
+   "candidate": "c409539e69a83405717ed4b09973ea85ef9b2a54f90267b444f86e8c55f9299e",
+   "writer": "_hist2_rpo_d",
+   "file": "vaults.py",
+   "copy_label": "plain",
+   "changed": [
+    "deposit",
+    "withdraw"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "grain_silos",
+   "candidate": "558460d970ffcad75bdbf980054e913b38f8d240d84a40e673dfd7911fd563e9",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "silos.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "load",
+    "unload"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "coin_vaults",
+   "candidate": "9b998172a21f6c43a178bec2b426c856b4b8e558f9b9ebe33be1fa2787506973",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "vaults.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "deposit",
+    "withdraw"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  },
+  {
+   "task": "coin_vaults",
+   "candidate": "351d7d349a9aa0f4e3836d88a67e7d3d8cedb97fe79239404b1b3500d7b51882",
+   "writer": "_hist2_rpo_d_s43",
+   "file": "vaults.py",
+   "copy_label": "snapshot",
+   "changed": [
+    "deposit",
+    "withdraw"
+   ],
+   "stored_s1_step1": "budget_exhausted"
+  }
+ ]
+}

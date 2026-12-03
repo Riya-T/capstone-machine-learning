@@ -1,70 +1,48 @@
 # Training a Code Writer on Later-Edit Outcomes: A Controlled Study
 
-CMSC673 capstone, final report (draft of 2026-12-02). All results are
+CMSC673 capstone, final report (draft of 2026-12-03). All results are
 final.
 
 ## Abstract
 
 We asked whether a code-writing model trained on how well a fixed editing
 model can later change its programs learns to write code that is easier
-to change. We built 60 Python task families with initial specifications,
-sequences of later change requests and hidden tests, sampled programs
-from Qwen2.5-Coder-7B, had a frozen Qwen2.5-Coder-14B editor apply the
-changes (2 sequences × 3 repetitions per program), turned the outcomes
+to change. We built 60 Python task families with sequences of change
+requests and hidden tests, sampled programs from Qwen2.5-Coder-7B, had a
+frozen Qwen2.5-Coder-14B editor apply the changes, turned the outcomes
 into preference pairs and trained the writer with DPO (QLoRA, one 12 GB
-GPU). On 16 held-out task families, neither our writer nor any of four
-controls (the original writer, a maintainability prompt, DPO on Radon
-maintainability rankings, fine-tuning on correct programs only) changes
-how many changes the editor completes before its first failure: all
-five lie within 0.12 of each other (1.35 to 1.47 of 3), and every
-interval against the original writer includes 0. Two more training seeds
-of each trained method do not change this (over its three seeds, ours
-gives +0.03, −0.06 to +0.14). Diagnostics explain
-why: within a task, 95% of the variance of a trial's score is the
-editor's randomness and 4% the program, so a program's mean over its six
-trials has a reliability of 0.18. A label-noise control shows this noise
-alone does not rule the method out: Radon scores degraded with
-per-program noise of the same reliability still teach DPO the Radon
-preference on held-out tasks when every pair is used (81% of held-out
-pairs, as with clean labels). The same training on every pair of our
-editing labels (634 pairs) carries nothing over (54% of held-out editing
-pairs, where a writer that had learned their signal as well would reach
-about 65%), and the editor gets no further on that writer's programs
-(−0.00, −0.11 to +0.12). On this testbed the editing outcomes contain no preference
-that is shared across tasks. We then built a second testbed of 30 task
-families where the program's design decides whether undo can be added,
-and sampled training programs that differ in design. There, the same
-pipeline, with the chosen program's likelihood added to the DPO loss,
-gives a writer whose held-out programs the editor changes further, with
-all three training seeds. The gain is +0.24, +0.43 and +0.45 changes
-before the first failure against the original writer (95% +0.10 to +0.39,
-+0.20 to +0.66 and +0.23 to +0.69). Against fine-tuning on the same
-programs without the editing outcomes, which itself gains nothing, it is
-+0.22, +0.41 and +0.41. The cost is 11 to 22 points of initial
-correctness, about half of it shared with that control. The original writer shown the worked example at eval time does at
-least as well on programs that pass, but only by turning every program
-into the copy design, and 81% of its samples fail their tests. Per sample,
-it gains nothing, and averaged over its three seeds our writer scores
-+0.16 above it (+0.01 to +0.34, computed after the results). Our writer's
-gain comes mostly from in-place programs, which the example doesn't
-produce. A second training round on the writer's own plain-prompt samples
-(three seeds) gains +0.56 to +0.64 over the original writer and adds +0.20
-(+0.01 to +0.43) to the first round. In tests fixed beforehand, it is
-level with the prompted writer on programs that pass (−0.11, −0.35 to
-+0.09). Per sample it is ahead (+0.18, +0.02 to +0.35), because twice as
-many of its samples pass. Against a prompted control with twice the
-samples, that lead is the same size but borderline (+0.17, +0.00 to
-+0.34). With an editor from another model family (Phi-4), in tests fixed
-beforehand, the gains over the original writer hold. Over three seeds the
-second round gains +0.68 (+0.40 to +1.06) and the first round +0.28 (+0.20
-to +0.37). The per-sample lead over the prompt is not confirmed (+0.14,
-−0.07 to +0.32). On two fresh train collections, with nothing chosen
-again, the first round's recipe still gains over the original writer
-(+0.12 and +0.16), but about half as much as on the collection its
-settings were chosen with, and nothing per writer sample. Trained on all
-three collections at once with three seeds, it gains a steady +0.17
-(+0.12 to +0.22), no more than on one new collection. We release the pipeline,
-tasks, every preference pair, the diagnostics and the controls.
+GPU). On 16 held-out families, neither our writer nor four controls (the
+original writer, a maintainability prompt, DPO on Radon maintainability
+rankings, fine-tuning on correct programs) changes how many changes the
+editor completes before its first failure: all five lie within 0.12 of
+each other, and over three seeds ours gives +0.03 (−0.06 to +0.14).
+Diagnostics explain why: 95% of the variance of a trial's score is the
+editor's randomness. A label-noise control shows that noise of this size
+would not by itself stop DPO, yet every pair of our editing labels
+teaches nothing that carries over to held-out tasks.
+
+We then built 30 task families where the program's design decides whether
+undo can be added, and sampled training programs that differ in design,
+most of them shown a worked example of one design (the "copy design").
+There, DPO with the chosen program's likelihood added gives a writer whose
+held-out programs the editor changes further, with all three seeds: +0.24,
++0.43 and +0.45 changes against the original writer, and +0.22, +0.41 and
++0.41 against fine-tuning on the same programs, at a cost of 11 to 22
+points of initial correctness. The original writer shown the example at
+eval time does at least as well on programs that pass, but 81% of its
+samples fail. A second training round on the writer's own samples gains
++0.56 to +0.64: level with the prompt on programs that pass, and ahead per
+sample (+0.18, +0.02 to +0.35; borderline against a control with twice the
+samples). An editor from another model family (Phi-4) confirms the gains
+over the original writer (+0.68 and +0.28 over three seeds). Fresh train
+collections give about half the first round's gain (+0.12 and +0.16;
++0.17 on all three together), and adding correctness pairs restores the
+pass rate but shrinks the gain to +0.06. Controlled edits of programs show
+what the editor rewards. Undo works when each public method does its own
+work, and fails when a composite method calls the class's other
+state-changing methods: inlining those calls takes undo from 0 to 10 of 26
+programs. We release the pipeline, tasks, every preference pair, the
+diagnostics and the controls.
 
 ## 1. Introduction
 
@@ -94,7 +72,7 @@ Contributions:
    paired task-bootstrap intervals and a comment ablation.
 4. Diagnostics that measure, before any training, whether a testbed's
    editing outcomes can carry a learnable signal (variance components,
-   held-out headroom, cross-sequence stability), and seven probes of
+   held-out headroom, cross-sequence stability), and eight probes of
    editor, task and writer variants against them.
 5. A label-noise control that separates "the labels are too noisy" from
    "the labels have no shared direction", using a known learnable signal
@@ -110,22 +88,23 @@ Contributions:
 
 ## 2. Related work
 
-MaintainBench and MaintainCoder evaluate and improve generation under
-changing requirements through an orchestrated workflow; CodeThread holds
-the follow-on task fixed while varying who wrote the base code; SWE-CI
-evaluates maintenance over continuous-integration cycles; SlopCodeBench
-measures quality decay as agents extend their own code. These establish
-that later-modification performance can be measured. ReaL trains for
-quality with program-analysis feedback, and Sivapiran and Uddin compare
-DPO and BoNBoN alignment for functional and non-functional quality, which
-motivates our static-ranking and correctness-only controls. CodeRhapsody
-proposes training on maintenance trajectories; our contribution is a
-controlled implementation and evaluation of that idea, including what it
-takes for such labels to be learnable. Our DPO+NLL loss (§7.2) follows
-Pang et al. (2024, *Iterative Reasoning Preference Optimization*), who add
-the chosen response's negative log-likelihood to DPO because plain DPO
-can lower the likelihood of both responses. The other references are
-those of the proposal (`docs/Project_Proposal_473_v2.docx.pdf`).
+MaintainBench and MaintainCoder (Wang et al., 2025) evaluate and improve
+generation under changing requirements through an orchestrated workflow;
+CodeThread (Patel et al., 2026) holds the follow-on task fixed while
+varying who wrote the base code; SWE-CI (Chen et al., 2026) evaluates
+maintenance over continuous-integration cycles; SlopCodeBench (Orlanski
+et al., 2026) measures quality decay as agents extend their own code.
+These establish that later-modification performance can be measured. ReaL
+(Yao et al., 2025) trains for quality with program-analysis feedback, and
+Sivapiran and Uddin (2026) compare DPO and BoNBoN alignment for functional
+and non-functional quality, which motivates our static-ranking and
+correctness-only controls. CodeRhapsody (Cox, 2026) proposes training on
+maintenance trajectories; our contribution is a controlled implementation
+and evaluation of that idea, including what it takes for such labels to be
+learnable. We train with DPO (Rafailov et al., 2023) on QLoRA adapters
+(Dettmers et al., 2023). Our DPO+NLL loss (§7.2) follows Pang et al.
+(2024), who add the chosen response's negative log-likelihood to DPO
+because plain DPO can lower the likelihood of both responses.
 
 ## 3. Setup
 
@@ -514,7 +493,8 @@ sequence. These settings were fixed before any eval trial.
 Two obstacles came up on the first three train tasks:
 
 - **Undo failed for every program alike:** 1 of 92 trials succeeded, and
-  the program's share of the score was 0%. The editor writes undo as
+  the program's share of the score was 0%, with no held-out headroom, so
+  that first collection failed the gate of §5.1. The editor writes undo as
   inverse calls to the program's own methods, which record themselves
   again, and once stuck it resends its file until its turns run out. A
   hand-written probe on one task separated the designs. Undo as the first
@@ -532,7 +512,9 @@ has to adopt the design without seeing the example. On the 16 train
 tasks, the programs with the copy design score 0.76 changes per sequence
 and the others 0.40. Measured against their task's mean, that is +0.16
 (95% interval +0.08 to +0.26) against −0.13 (−0.22 to −0.05). On the
-original testbed no hint did this (§5.2). Scoring every unequal pair of
+original testbed no hint did this (§5.2). We did not recompute the gate's
+two numbers for this collection; this difference between designs took
+their place. Scoring every unequal pair of
 mean scores gives 83 pairs, and 74 of them prefer a copy-design program.
 
 ### 7.2 Training
@@ -574,8 +556,7 @@ its 29 passing programs used the copy design.
 Our writer was trained three times with setting D, with seeds 42, 43 and
 44 (same pairs, settings and code; the seed changes the LoRA
 initialisation and the order of the pairs). The tables use 9 eval tasks:
-recipe_binder has no edited program for the original writer or the
-control. Seed 44 also has no passing sample on spare_parts, so its
+recipe_binder has no edited program for seed 42 or the control. Seed 44 also has no passing sample on spare_parts, so its
 comparisons use 8 tasks. Seed 44's comparisons were fixed before it was
 trained. Intervals come from the paired task bootstrap as before
 (`harness/results/hist2_eval.md`).
@@ -586,7 +567,7 @@ trained. Intervals come from the paired task bootstrap as before
 | Correctness-only (SFT) | 0.33 | 30% | 0% | 53% |
 | **Ours (DPO+NLL, D), seed 42** | **0.55** | **41%** | **6%** | **42%** |
 | **Ours, seed 43** | **0.73** | **46%** | **11%** | **53%** |
-| **Ours, seed 44** (8 tasks) | **0.73** | **46%** | **10%** | **46%** |
+| **Ours, seed 44** (8 tasks) | **0.73** | **46%** | **10%** | **52%** |
 
 | Difference (95% interval) | Changes before first failure | First change works | Whole sequence works | Samples passing initial tests |
 |---|---|---|---|---|
@@ -598,8 +579,9 @@ trained. Intervals come from the paired task bootstrap as before
 | Ours (seed 43) − correctness-only | +0.41 (+0.18 to +0.66) | +16 pts (+7 to +26) | +11 pts (+3 to +20) | +0 pts (−13 to +12) |
 | Ours (seed 44) − correctness-only | +0.41 (+0.19 to +0.66) | +16 pts (+10 to +21) | +10 pts (+2 to +20) | +2 pts (−5 to +9) |
 
-Seed 44's pass-rate differences are on its 8 tasks; on the 9, 46% of its
-samples pass against the original writer's 64%. Seed 43 and the original
+Seed 44's row and pass-rate differences are on its 8 tasks (52% of its
+samples pass there, against the original writer's 61%); on the 9, 46%
+against 64%. Seed 43 and the original
 writer both have an edited program on recipe_binder too. With it, their
 planned 10-task comparison gives +0.53 (+0.26 to +0.83), but that task
 rests on one passing sample per writer.
@@ -651,6 +633,10 @@ classifier can tell:
 The classifier counts any deep copy in a mutating method, so it is crude.
 The property that makes our writer's programs easier to edit is not
 captured by it, nor by length, number of methods or number of classes.
+§7.8 finds and tests it. Undo fails when a composite method works by
+calling the class's other state-changing methods. Most of our writer's
+copy-labelled programs are built that way, and most of its in-place
+programs are not.
 
 **Against the prompt it was trained from.** Our writer's training samples
 were drawn with the worked example in the prompt. So the original writer,
@@ -693,6 +679,9 @@ other seeds.
   fixed for seed 44 does not exclude 0. Averaged over the three seeds per
   task (computed after the results), it is +0.16 (+0.01 to +0.34); on
   programs that pass, the same average is −0.30 (−0.52 to −0.09, 8 tasks).
+  Against the prompted control with twice the samples (§7.5) these are
+  +0.15 (−0.02 to +0.35) and −0.27 (−0.57 to +0.04), so the per-sample
+  average is borderline.
 - **Our writer's gain comes from a different kind of program.** Within
   tasks, our writer's in-place programs score above the original writer's
   in-place programs: +0.47 (+0.24 to +0.70, 6 tasks), +0.60 (+0.22 to
@@ -737,8 +726,8 @@ Before any training collection, a gate on each testbed's dev tasks, with
 rules fixed in the configs beforehand, asks whether foresight programs that
 don't implement a change early score at least +0.1 changes per sequence
 above plain ones, with at least half the plain pass rate. On the original
-testbed, a program share of the variance above the plain programs' (19%)
-also passes. If a gate passes, two writers are trained on
+testbed, a program share of the variance of at least 10% and above the
+plain programs' (19% with 2 repetitions on these dev tasks) also passes. If a gate passes, two writers are trained on
 the same foresight samples, foresight-SFT (no editor) and foresight
 DPO+NLL (pairs ranked by the editor), and evaluated with the plain prompt
 against the original writer, the correctness-only control and D.
@@ -788,7 +777,8 @@ editor finds easier to change. Our reading is that the editor needs a
 particular design (a copy of the state, or private state changed in few
 places), not just a record of the operations, and knowing the changes
 does not lead the writer to it; the worked example names it. We did not
-run the original testbed's gate, which has less design room.
+run the pare-down fallback on the original testbed, which has less design
+room.
 
 ### 7.5 A second round on the writer's own samples
 
@@ -862,7 +852,9 @@ comparisons fixed beforehand. The new samples pass about as often (21%),
 and every estimate moves by 0.03 or less. Over seeds, the second round
 against the 32-sample control is −0.08 (−0.39 to +0.22) on programs that
 pass and +0.17 (+0.00 to +0.34) per sample; seed 44 alone is +0.20 (+0.02
-to +0.43) per sample.
+to +0.43) per sample. The first round over seeds is −0.27 (−0.57 to
++0.04) and +0.15 (−0.02 to +0.35) against it (computed after the
+results).
 
 So a second round on the writer's own samples, with no worked example in
 its new pairs, brings the programs that pass up to the prompt's level. Per
@@ -950,7 +942,7 @@ beforehand:
   samples 16 to 31 and 32 to 47 of the same writer, prompt and worked
   example, with new editing trials. None of their programs is in the
   original draw.
-  - They have 73 and 85 passing programs (the original 74) and give 109
+  - They have 73 and 85 passing programs (the original 84) and give 109
     and 127 pairs (83).
   - In all three, copy programs score above their task's mean.
 - **Training and eval.** Training is the first round's recipe, with nothing
@@ -1015,9 +1007,130 @@ and comparisons were again fixed beforehand.
   computed after the results).
 
 So more pairs make the gain steadier but not larger. The recipe gives
-about +0.15 to +0.17 changes on programs that pass, whichever collection
-its pairs come from. The first round's larger gain belongs to its own
+about +0.15 to +0.17 changes on programs that pass, whichever new
+collection its pairs come from. The first round's larger gain belongs to its own
 collection.
+
+**Correctness pairs added.** Every writer trained on editing pairs loses
+initial correctness, and that loss cancels its gain per writer sample. So
+we added 120 correctness pairs to the 319: for each task, the first 4
+samples that fail their initial tests, each paired with a passing program
+of the same task. We trained three seeds with nothing chosen again, and
+fixed the plan and the comparisons beforehand.
+
+| Fixed beforehand (95% interval) | Per writer sample | Programs that pass |
+|---|---|---|
+| With correctness pairs, 3 seeds − original writer | +0.00 (−0.08 to +0.08) | +0.06 (+0.01 to +0.11) |
+| With − without them (all three collections) | −0.01 (−0.12 to +0.07) | −0.10 (−0.19 to +0.00) |
+| With them − first round, 3 seeds each | −0.12 (−0.23 to −0.03) | −0.31 (−0.52 to −0.13) |
+| With them − prompted writer | +0.04 (−0.04 to +0.13) | −0.57 (−0.77 to −0.37) |
+
+The per-sample comparison with the original writer was the primary one.
+Comparisons on programs that pass use the 6 tasks where every writer has
+one; per sample uses all 10.
+
+- **Correctness comes back.** Two seeds pass the initial tests about as
+  often as the original writer (56% and 54%, against 58%), the third 41%.
+- **The gain goes with it:** +0.06 on programs that pass, against +0.17
+  without the correctness pairs, and nothing per sample.
+- **No copy designs are left:** none of the 241 passing programs. The
+  correctness pairs mostly reject failing copy programs (98 of 120), and
+  the writers dropped the design as a whole.
+
+So correctness pairs move the writer along the trade-off between passing
+its tests and being easy to change; they do not escape it.
+
+![History-suite gains over the original writer on programs that pass](../harness/results/figures/history_editability.png)
+
+*Gains over the original writer on programs that pass their initial
+tests, with paired-task 95% intervals. Rows with three seeds show the
+pooled estimate over seeds; the fresh-collection row pools two draws.*
+
+### 7.8 What makes a program easy to add undo to
+
+§7.3 left a puzzle: our writer's programs that the classifier calls copy
+designs edit worse than its in-place programs. Undo is the first change
+of one of the two eval sequences on every task, and the change that
+decides most scores, so we looked at which programs take it. We found
+candidate causes after the results. We then tested each by editing
+programs in one respect only, with the comparison fixed before the run
+(`harness/results/undo_mechanism.md`).
+
+**What the programs show.** Call a program *nested* if a composite method
+(consolidate, close_vault, merge_locks) calls another public
+state-changing method of the class (withdraw, deposit):
+
+- **Undo almost never works on nested programs.** Over all 17
+  history-suite eval writers, it works in 2 of 631 trials that reach it,
+  against 213 of 920 (23%) on the others. Within writer and task, nesting
+  costs the trained writers 0.71 changes (0.53 to 0.89).
+- **Nesting is the copy-label gap.** 74% of our writer's copy-labelled
+  trials are nested, against 32% of its in-place ones. Holding nesting
+  fixed, the label makes no difference (−0.07, −0.33 to +0.20).
+- **Where the state lives also goes with success.** Among not-nested
+  programs, those whose state attributes are all private (`self._vaults`)
+  get undo in 40% of the trained writers' trials, those with a public one
+  in 5%.
+- **The two properties track the writers.** A writer's share of trials on
+  programs that are both not nested and private goes with its mean score
+  (correlation 0.86 over the 17 writers). It is 0% for the original
+  writer, 31% to 54% for the first round and 53% to 64% for the second.
+
+**What the editor writes.** We labelled the program after the undo step in
+every stored trial. Undo works almost only when the editor saves a copy of
+the whole state and assigns it back: 48% of such trials on not-nested
+private programs. With any other design (calling the opposite operation,
+or patching single entries) it works in 1 of 496. On nested programs even
+the state save fails (2 of 421).
+
+**Three controlled edits.** Each probe makes two variants of every
+program. The eval editor does the undo change once on each, with the same
+seed for both, and we compare the share of programs whose undo works.
+
+| Probe | Edit | Undo works | Difference (95% over tasks) | Sign test |
+|---|---|---|---|---|
+| 30 of our writer's nested programs | composites call a private copy of each method instead of the public one | 0 → 0 of 30 | +0.00 | p = 1 |
+| 28 not-nested programs with public state | an underscore added to every state attribute | 1 → 3 of 28 | +0.07 (+0.00 to +0.17) | p = 0.63 |
+| 26 of the 30 nested programs | the called methods' code pasted into each composite | 0 → 10 of 26 | +0.38 (+0.10 to +0.58) | p = 0.002 |
+
+- **The first edit does nothing.** 28 of its 30 edited programs are not
+  nested and private, the group with the best undo rate. On their tasks
+  about 12 of 24 should have worked at that rate; none did (chance
+  5 × 10⁻⁸).
+- **Reading the editor's answers shows why.** It put the save into the
+  private method, so one composite call still saved several times. Or it
+  put the save first in the public method that now only forwards, before
+  the checks, so calls that fail were recorded too.
+- **The stored data could not tell these apart.** None of the 528
+  not-nested programs builds a composite from private state-changing
+  calls, so "calls the public method" and "built from other
+  state-changing calls" always went together.
+- **Inlining works.** With every called method's code pasted in, each
+  composite does its own work, and undo works on 10 of 26 programs. That
+  is near the 45% that not-nested private programs reach on these tasks.
+  The editor chose the state save about as often as on the originals (19
+  and 18 of 26); it now worked 10 times out of 19.
+- **Privacy is only a marker.** Renaming the attributes moves 1 success to
+  3, and the interval is not above 0 by the rule fixed beforehand.
+
+So the editor adds undo one way: it saves the whole state once in each
+method that holds state-changing code, after that method's checks. That
+works when each public method does its own work, and fails when a
+composite works by calling other state-changing methods. Our writer's
+copy-labelled programs are mostly the second kind, which is why they edit
+worse. Its in-place programs, and the second round's programs, are mostly
+the first kind.
+
+Two things stay open:
+
+- **The inlined programs are also longer**, since each composite repeats
+  the checks it used to call. That difference is not separated from the
+  composition.
+- **The writers with correctness pairs (§7.7) rarely nest** (13% to 30% of
+  their trials). But 60% to 86% of their trials are on not-nested programs
+  with public state, where undo works 5% of the time. Since adding
+  underscores barely helps, what else those programs lack is not
+  identified.
 
 ## 8. Discussion
 
@@ -1074,6 +1187,20 @@ programs probably adds something the example alone does not: the
 example's design benefit without most of its failing samples. It does not
 find a design better than the one we wrote.
 
+**What the editor responds to.** §7.8 makes the preference concrete. The
+editor adds undo in one way: it saves the whole state in each method that
+holds state-changing code. That works only when each public method does
+its own work, and fails when a composite calls the class's other
+state-changing methods. Inlining those calls gives undo on 10 of 26
+programs that got it on none. The writers that gain most write programs of
+the first kind more often. The copy design in the worked example is one
+way to get there. But our writer's copy programs mostly call other
+state-changing methods from their composites, which the editor cannot
+make undoable. So the editing outcomes reward a property of the program's
+structure, not the design we named. That property could be trained
+directly, for example with pairs that differ only in it. We found it on
+eval programs, though, so a test of that needs new tasks.
+
 **What the original result does not say.** It does not say that
 maintainability cannot be learned from downstream outcomes. Three
 conditions failed there, and each points to what a testbed needs. The
@@ -1092,8 +1219,8 @@ built around undo, and the editor prompt asks it to build on the design:
    patch or outline formats well; a stronger editor might.
 3. **Enough reliability per program.** Per-program noise is not fatal
    when every pair is used, but our editing budget gave a reliability of
-   0.18; tripling the repetitions would have reached only 0.40 at about
-   three times the 72 GPU-hours.
+   0.18; 20 trials per program instead of 6 would have reached only 0.40,
+   at more than three times the 72 GPU-hours.
 
 **The diagnostic gate.** The checks in §5.1 cost one dev collection
 (about 5 GPU-hours) and predicted every null result that followed. We
@@ -1127,14 +1254,21 @@ above 0.3.
     three seeds;
   - learning rate and epochs chosen on 4 dev tasks under a rule revised
     once, still on dev only;
-  - a mechanism we have not identified;
-  - an 11- to 22-point loss in initial correctness. Per sample, the gain
-    over the original writer is clear for one seed of three;
+  - a mechanism identified for one property only (§7.8). Composites built
+    from other state-changing calls block undo, which we confirmed by
+    editing programs. Why the programs with public state also fail is
+    open, and that property separates the writers too;
+  - an 11- to 22-point loss in initial correctness (16 to 26 points for
+    the second round and the writers trained on new collections). Per
+    sample, the first round's gain over the original writer is clear for
+    one seed of three;
   - no gain over the worked example given at eval time, on programs that
     pass (one seed level with it, two below); per sample, a gain over it
     for one seed of three, and not for the seed whose test was fixed in
-    advance. Averaged over the three seeds the per-sample gain is clear,
-    but that average was computed after the results;
+    advance. Averaged over the three seeds the per-sample gain is +0.16
+    (+0.01 to +0.34), but that average was computed after the results,
+    and against a prompted control with twice the samples its interval
+    reaches below 0 (+0.15, −0.02 to +0.35);
   - a second training round at a setting that failed the dev rule (9 to
     12 passing dev programs, where the rule asks for 20);
   - a per-sample gain over the prompt that comes from the pass rate, not
@@ -1175,20 +1309,30 @@ that the first round's recipe gains over the original writer, but by
 about half as much (+0.15 over both), so its size depends on the
 collection it is trained on. Trained on all three collections at once, it
 gains a steady +0.17 over three seeds: more pairs make the gain more
-reliable, not larger.
+reliable, not larger. Controlled edits of programs show what the editor
+rewards. Undo works when each public method does its own work, and fails
+when a composite calls the class's other state-changing methods: inlining
+those calls takes undo from 0 to 10 of 26 programs. Our writer's
+copy-labelled programs are mostly built the second way, which is why they
+edit worse than its in-place programs.
 
 ## Reproducibility and artifacts
 
 - Code, tasks, configs and the CPU test suite: this repository
   (`harness/`, CI in `.github/workflows/tests.yml`).
 - Every preference pair: `harness/data/` (`train-v1`, `pairs-karin-v1`,
-  `label-noise-v1`, `editing-all-v1`), with manifests and provenance.
+  `label-noise-v1`, `editing-all-v1`, and `history-v1` for the history
+  suite), with manifests and provenance.
 - Results pages: `harness/results/` (one per method, the comment
   ablation, `diagnostics.md` with every probe and control and their
   reproduce commands, `hist2_eval.md` for §7.1 to §7.3 and §7.5, `foresight.md`
   for §7.4, `hist2_second_editor.md` for §7.6, `hist2_fresh.md` and
-  `partial_credit.md` (the cluster run) for §7.7); figures in
-  `harness/results/figures/` (`scripts/report_figures.py`).
+  `partial_credit.md` (the cluster run) for §7.7, `undo_mechanism.md` for
+  §7.8, with `scripts/nesting_probe.py`, `scripts/undo_designs.py` and the
+  probes' variants, trials and edited programs); figures in
+  `harness/results/figures/` (`scripts/report_figures.py`, and
+  `scripts/new_approach_figures.py` for the history-suite and partial-credit
+  figures).
 - The history suite: tasks and the record of every decision in
   `harness/tasks/HISTORY_SUITE.md`; its design probe in
   `harness/results/design_probe/hist_cargo_holds/`. Its results were
@@ -1200,3 +1344,37 @@ reliable, not larger.
   needs `git checkout c066f99^ -- harness/tasks/<task>` for those six.
 - Running log of all experiments, settings and costs:
   `docs/progress_report.md`.
+
+## References
+
+- Abdin, M., et al. (2024). Phi-4 Technical Report. arXiv:2412.08905.
+- Askell, A., et al. (2021). A General Language Assistant as a Laboratory
+  for Alignment. arXiv:2112.00861.
+- Chen, J., et al. (2026). SWE-CI: Evaluating Agent Capabilities in
+  Maintaining Codebases via Continuous Integration. arXiv:2603.03823.
+- Cox, B., & CodeRhapsody (2026). Training Superhuman Software Architects:
+  A Proposal. https://www.coderhapsody.ai/docs/superhuman-architecture
+- Dettmers, T., et al. (2023). QLoRA: Efficient Finetuning of Quantized
+  LLMs. NeurIPS 2023. arXiv:2305.14314.
+- Orlanski, G., Roy, D., Yun, A., Shin, C., Gu, A., Ge, A., Adila, D.,
+  Roberts, N., Sala, F., & Albarghouthi, A. (2026). SlopCodeBench:
+  Benchmarking How Coding Agents Degrade Over Long-Horizon Iterative
+  Tasks. arXiv:2603.24755.
+- Pang, R. Y., et al. (2024). Iterative Reasoning Preference Optimization.
+  NeurIPS 2024. arXiv:2404.19733.
+- Patel, S., et al. (2026). Is Agent Code Less Maintainable Than Human
+  Code? arXiv:2606.21804.
+- Qwen Team. Qwen2.5-Coder-7B-Instruct and Qwen2.5-Coder-14B-Instruct.
+  Model cards, https://huggingface.co/Qwen.
+- Rafailov, R., et al. (2023). Direct Preference Optimization: Your
+  Language Model is Secretly a Reward Model. NeurIPS 2023.
+  arXiv:2305.18290.
+- Sivapiran, S., & Uddin, G. (2026). Reward-Free Code Alignment from
+  Pretrained or Fine-Tuned LLM: Unpacking the Trade-offs for Code
+  Generation. FSE 2026. arXiv:2606.28998.
+- Snell, C., Klein, D., & Zhong, R. (2022). Learning by Distilling Context.
+  arXiv:2209.15189.
+- Wang, Z., et al. (2025). MaintainCoder: Maintainable Code Generation
+  Under Dynamic Requirements. NeurIPS 2025. arXiv:2503.24260.
+- Yao, F., et al. (2025). Training Language Models to Generate Quality
+  Code with Program Analysis Feedback. arXiv:2505.22704.

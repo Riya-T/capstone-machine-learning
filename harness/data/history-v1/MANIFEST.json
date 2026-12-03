@@ -1,0 +1,85 @@
+{
+  "dataset": "history-v1",
+  "files": [
+    {
+      "name": "hist2_dpo.jsonl",
+      "sha256": "70c655b4ff420cf148f92f836e53320eb259f2b3d48702dd1615ea8a9d41727a",
+      "bytes": 1294101,
+      "rows": 83,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo.jsonl runs/rtx5070_pc/dpo/hist2_r2.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f16.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f32.jsonl runs/rtx5070_pc/dpo/hist2_corr.jsonl runs/rtx5070_pc/dpo/hist2_corr_f16.jsonl runs/rtx5070_pc/dpo/hist2_corr_f32.jsonl runs/rtx5070_pc/dpo/hist2_sft.jsonl",
+      "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
+      "git_dirty": true,
+      "created": "2026-12-03T04:30:07Z"
+    },
+    {
+      "name": "hist2_r2.jsonl",
+      "sha256": "4c1688df67dcb3ccece636bfd25639d83f97a6efb756d7895687bf1513b9f1fd",
+      "bytes": 2518398,
+      "rows": 171,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo.jsonl runs/rtx5070_pc/dpo/hist2_r2.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f16.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f32.jsonl runs/rtx5070_pc/dpo/hist2_corr.jsonl runs/rtx5070_pc/dpo/hist2_corr_f16.jsonl runs/rtx5070_pc/dpo/hist2_corr_f32.jsonl runs/rtx5070_pc/dpo/hist2_sft.jsonl",
+      "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
+      "git_dirty": true,
+      "created": "2026-12-03T04:30:07Z"
+    },
+    {
+      "name": "hist2_dpo_f16.jsonl",
+      "sha256": "aa6fe55f0f11e5226380cc14ee3bb10126da4025cde97b86dbf063b7a84e42a4",
+      "bytes": 1700451,
+      "rows": 109,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo.jsonl runs/rtx5070_pc/dpo/hist2_r2.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f16.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f32.jsonl runs/rtx5070_pc/dpo/hist2_corr.jsonl runs/rtx5070_pc/dpo/hist2_corr_f16.jsonl runs/rtx5070_pc/dpo/hist2_corr_f32.jsonl runs/rtx5070_pc/dpo/hist2_sft.jsonl",
+      "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
+      "git_dirty": true,
+      "created": "2026-12-03T04:30:07Z"
+    },
+    {
+      "name": "hist2_dpo_f32.jsonl",
+      "sha256": "068e2c4fd2afc50762b56b6d5132be838e987f3262a9e3ca558628ea7d9dfdd5",
+      "bytes": 1973327,
+      "rows": 127,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo.jsonl runs/rtx5070_pc/dpo/hist2_r2.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f16.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f32.jsonl runs/rtx5070_pc/dpo/hist2_corr.jsonl runs/rtx5070_pc/dpo/hist2_corr_f16.jsonl runs/rtx5070_pc/dpo/hist2_corr_f32.jsonl runs/rtx5070_pc/dpo/hist2_sft.jsonl",
+      "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
+      "git_dirty": true,
+      "created": "2026-12-03T04:30:07Z"
+    },
+    {
+      "name": "hist2_corr.jsonl",
+      "sha256": "b4a30c47bfbbf8dc7e735821041a8fa6a33bea2f188bb2d61c6759bc16cc5c7e",
+      "bytes": 423047,
+      "rows": 32,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo.jsonl runs/rtx5070_pc/dpo/hist2_r2.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f16.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f32.jsonl runs/rtx5070_pc/dpo/hist2_corr.jsonl runs/rtx5070_pc/dpo/hist2_corr_f16.jsonl runs/rtx5070_pc/dpo/hist2_corr_f32.jsonl runs/rtx5070_pc/dpo/hist2_sft.jsonl",
+      "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
+      "git_dirty": true,
+      "created": "2026-12-03T04:30:07Z"
+    },
+    {
+      "name": "hist2_corr_f16.jsonl",
+      "sha256": "238c8154cf6ca85fa9ee0629fd91e39fa01f6855851a7babc5003ecc2a891480",
+      "bytes": 526406,
+      "rows": 40,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo.jsonl runs/rtx5070_pc/dpo/hist2_r2.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f16.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f32.jsonl runs/rtx5070_pc/dpo/hist2_corr.jsonl runs/rtx5070_pc/dpo/hist2_corr_f16.jsonl runs/rtx5070_pc/dpo/hist2_corr_f32.jsonl runs/rtx5070_pc/dpo/hist2_sft.jsonl",
+      "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
+      "git_dirty": true,
+      "created": "2026-12-03T04:30:07Z"
+    },
+    {
+      "name": "hist2_corr_f32.jsonl",
+      "sha256": "2de7ea19f1b5c8fc24121faccf3812a6def287361d4c64196502843c01441ab8",
+      "bytes": 632976,
+      "rows": 48,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo.jsonl runs/rtx5070_pc/dpo/hist2_r2.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f16.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f32.jsonl runs/rtx5070_pc/dpo/hist2_corr.jsonl runs/rtx5070_pc/dpo/hist2_corr_f16.jsonl runs/rtx5070_pc/dpo/hist2_corr_f32.jsonl runs/rtx5070_pc/dpo/hist2_sft.jsonl",
+      "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
+      "git_dirty": true,
+      "created": "2026-12-03T04:30:07Z"
+    },
+    {
+      "name": "hist2_sft.jsonl",
+      "sha256": "251a4042447b2b7d25b193ec2de48e6b7ddbaa93d56579883cb990df37ee3e43",
+      "bytes": 812387,
+      "rows": 83,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo.jsonl runs/rtx5070_pc/dpo/hist2_r2.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f16.jsonl runs/rtx5070_pc/dpo/hist2_dpo_f32.jsonl runs/rtx5070_pc/dpo/hist2_corr.jsonl runs/rtx5070_pc/dpo/hist2_corr_f16.jsonl runs/rtx5070_pc/dpo/hist2_corr_f32.jsonl runs/rtx5070_pc/dpo/hist2_sft.jsonl",
+      "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
+      "git_dirty": true,
+      "created": "2026-12-03T04:30:07Z"
+    }
+  ]
+}

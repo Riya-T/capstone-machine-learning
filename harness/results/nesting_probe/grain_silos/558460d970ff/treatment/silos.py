@@ -1,0 +1,84 @@
+import copy
+
+
+class SiloError(Exception):
+    pass
+
+
+class NotEnoughGrain(SiloError):
+    pass
+
+
+class Silos:
+    def __init__(self):
+        self._silo_names = []
+        self._silo_grains = {}
+
+    def add_silo(self, name: str) -> None:
+        if name in self._silo_names:
+            raise SiloError(f"Silos already has a silo named {name!r}")
+        self._silo_names.append(name)
+        self._silo_grains[name] = {}
+
+    def load(self, silo: str, grain: str, tonnes: int) -> None:
+        self._load(silo, grain, tonnes)
+
+    def _load(self, silo: str, grain: str, tonnes: int) -> None:
+        if silo not in self._silo_names:
+            raise KeyError(f"{silo!r} is not a silo")
+        if tonnes <= 0:
+            raise ValueError("Cannot load 0 tonnes of grain")
+        if grain not in self._silo_grains[silo]:
+            self._silo_grains[silo][grain] = 0
+        self._silo_grains[silo][grain] += tonnes
+
+    def unload(self, silo: str, grain: str, tonnes: int) -> None:
+        self._unload(silo, grain, tonnes)
+
+    def _unload(self, silo: str, grain: str, tonnes: int) -> None:
+        if silo not in self._silo_names:
+            raise KeyError(f"{silo!r} is not a silo")
+        if tonnes <= 0:
+            raise ValueError("Cannot unload 0 tonnes of grain")
+        if grain not in self._silo_grains[silo] or self._silo_grains[silo][grain] < tonnes:
+            raise NotEnoughGrain(f"Not enough {grain!r} in {silo!r} to unload {tonnes} tonnes")
+        self._silo_grains[silo][grain] -= tonnes
+        if self._silo_grains[silo][grain] == 0:
+            del self._silo_grains[silo][grain]
+
+    def blend_into(self, from_silo: str, to_silo: str) -> int:
+        if from_silo not in self._silo_names or to_silo not in self._silo_names:
+            raise KeyError(f"One or both of {from_silo!r} and {to_silo!r} is not a silo")
+        if from_silo == to_silo:
+            raise ValueError("Cannot blend a silo into itself")
+        tonnes_moved = sum(self._silo_grains[from_silo].values())
+        for grain, tonnes in copy.deepcopy(self._silo_grains[from_silo]).items():
+            self._unload(from_silo, grain, tonnes)
+            self._load(to_silo, grain, tonnes)
+        return tonnes_moved
+
+    def demolish_silo(self, name: str, into: str) -> int:
+        if name not in self._silo_names or into not in self._silo_names:
+            raise KeyError(f"One or both of {name!r} and {into!r} is not a silo")
+        if name == into:
+            raise ValueError("Cannot demolish a silo into itself")
+        tonnes_moved = sum(self._silo_grains[name].values())
+        for grain, tonnes in copy.deepcopy(self._silo_grains[name]).items():
+            self._unload(name, grain, tonnes)
+            self._load(into, grain, tonnes)
+        del self._silo_grains[name]
+        self._silo_names.remove(name)
+        return tonnes_moved
+
+    def get_tonnes(self, silo: str, grain: str) -> int:
+        if silo not in self._silo_names:
+            raise KeyError(f"{silo!r} is not a silo")
+        return self._silo_grains[silo].get(grain, 0)
+
+    def get_grains(self, silo: str) -> list[str]:
+        if silo not in self._silo_names:
+            raise KeyError(f"{silo!r} is not a silo")
+        return sorted(grain for grain in self._silo_grains[silo] if self._silo_grains[silo][grain] > 0)
+
+    def get_silos(self) -> list[str]:
+        return self._silo_names

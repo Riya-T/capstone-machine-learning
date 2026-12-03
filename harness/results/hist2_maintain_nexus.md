@@ -67,8 +67,8 @@ Caveats), so no intervals are given.
 | **9 tasks (no recipe_binder)** | **83 / 144 (58%)** | **65** | **130** | **0.31** | **28%** | **1%** |
 
 The 9-task row matches the task set of `hist2_eval.md`. recipe_binder is
-left out there because the original writer and the correctness-only control
-have no passing program on it.
+left out there because seed 42 of D and the correctness-only control
+have no edited program on it.
 
 ### Editing steps
 

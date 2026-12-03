@@ -1,0 +1,7 @@
+# The found-design writer (D's recipe on the pairs of rtx5070_hist_train_reflect.yaml),
+# docs/progress_report.md, "A design the system finds itself".
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-rpo-d-reflect-s44
+writer:
+  backend:
+    model: writer-hist2_rpo_d_reflect_s44-ctx8k

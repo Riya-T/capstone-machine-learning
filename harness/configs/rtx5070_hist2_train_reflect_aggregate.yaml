@@ -1,0 +1,13 @@
+# Pairs of the found-design train collection (rtx5070_hist_train_reflect.yaml)
+# by D's rule, as rtx5070_hist2_train_aggregate.yaml for D's collection.
+# docs/progress_report.md, "A design the system finds itself".
+#
+# Usage (from harness/, inside WSL):
+#     uv run python -m harness report --config configs/rtx5070_hist2_train_reflect_aggregate.yaml \
+#         --out runs/rtx5070_pc/dpo/hist2_train_reflect
+extends: rtx5070_hist_train_reflect.yaml
+name: rtx5070-hist2-train-reflect-aggregate
+scorer:
+  rule: aggregate
+  per_task_cap: null
+  min_step_gap: 1
