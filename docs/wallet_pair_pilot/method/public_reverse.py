@@ -1,3 +1,5 @@
+"""Public reverse-method regression tests for the wallet-pair pilot."""
+
 import pytest
 from wallet import Wallet
 
