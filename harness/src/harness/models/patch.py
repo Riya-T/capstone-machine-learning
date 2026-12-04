@@ -81,6 +81,8 @@ class EditError(ValueError):
 
 @dataclass(frozen=True)
 class Edit:
+    """Represent one SEARCH/REPLACE instruction and its source location."""
+
     path: str
     search: tuple[str, ...]
     replace: tuple[str, ...]
@@ -89,6 +91,8 @@ class Edit:
 
 @dataclass(frozen=True)
 class Applied:
+    """Report modified files and the outcome of every parsed edit."""
+
     files: dict[str, bytes]  # with every edit that matched applied
     failures: list[tuple[int, EditError]]  # (edit number from 1, why it was skipped)
     applied: int  # edits that changed a file

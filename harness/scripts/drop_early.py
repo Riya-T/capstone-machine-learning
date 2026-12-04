@@ -36,7 +36,20 @@ def program_of(text: str) -> dict[str, bytes]:
     }
 
 
+def has_early_change(row: dict, task, cache: dict[str, bool]) -> bool:
+    """Check all program fields in a row, caching repeated source strings."""
+    early = False
+    for field in FIELDS:
+        if field in row:
+            text = row[field]
+            if text not in cache:
+                cache[text] = implements_later_change(program_of(text), task)
+            early |= cache[text]
+    return early
+
+
 def main() -> None:
+    """Filter preference/SFT rows that implement a later task change early."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--input", required=True, type=Path)
@@ -47,13 +60,7 @@ def main() -> None:
     for line in args.input.read_text(encoding="utf-8").splitlines():
         row = json.loads(line)
         task = tasks[row["task_id"]]
-        early = False
-        for field in FIELDS:
-            if field in row:
-                text = row[field]
-                if text not in early_programs:
-                    early_programs[text] = implements_later_change(program_of(text), task)
-                early |= early_programs[text]
+        early = has_early_change(row, task, early_programs)
         if early:
             dropped[row["task_id"]] += 1
         else:

@@ -22,6 +22,7 @@ from .report import OPTIONAL_OUTPUT_NAMES, OUTPUT_NAMES, write_report
 
 
 def main(argv=None):
+    """Dispatch evaluation commands and return their process exit status."""
     parser = argparse.ArgumentParser(
         description="Matched writer evaluation and saved-only reporting"
     )

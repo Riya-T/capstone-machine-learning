@@ -26,6 +26,7 @@ BEHAVIORAL = {"success", "fail_new", "fail_existing", "fail_both"}
 
 
 def percentile(values: list[float], fraction: float) -> float:
+    """Interpolate the requested quantile from already sorted bootstrap draws."""
     ordered = sorted(values)
     position = fraction * (len(ordered) - 1)
     left = int(position)
@@ -34,6 +35,7 @@ def percentile(values: list[float], fraction: float) -> float:
 
 
 def interval(values: list[float], samples: int, seed: int, confidence: float):
+    """Return a seeded percentile interval over task-family values, if estimable."""
     # One family cannot reveal variation between families, regardless of repetition count.
     if len(values) < 2:
         return None

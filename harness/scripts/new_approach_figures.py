@@ -23,6 +23,7 @@ BLUE, ORANGE, TEAL, GRAY = "#2a78d6", "#eb6834", "#489c8a", "#8b8a86"
 
 
 def style() -> None:
+    """Apply the shared project palette and typography to all plots."""
     plt.rcParams.update(
         {
             "figure.facecolor": SURFACE,
@@ -49,6 +50,7 @@ def style() -> None:
 
 
 def save(fig, out: Path, name: str) -> None:
+    """Save a figure to both PNG and SVG, then close it."""
     for extension in ("png", "svg"):
         fig.savefig(out / f"{name}.{extension}", dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -56,6 +58,7 @@ def save(fig, out: Path, name: str) -> None:
 
 
 def forest_point(ax, y, estimate, low, high, color, label) -> None:
+    """Draw a point estimate and interval with a text label."""
     ax.plot([low, high], [y, y], color=color, linewidth=2.5, solid_capstyle="round")
     ax.plot(
         estimate,
@@ -79,6 +82,7 @@ def forest_point(ax, y, estimate, low, high, color, label) -> None:
 
 
 def history_figure(out: Path) -> None:
+    """Plot reported history-suite conditional editability gains."""
     # Mean paired-task differences over three training seeds, except the
     # fresh-collection row, which pools two independent training draws.
     # All rows measure changes before first failure on programs passing
@@ -123,6 +127,7 @@ def history_figure(out: Path) -> None:
 
 
 def partial_credit_figure(out: Path) -> None:
+    """Plot the reported partial-credit comparisons and their intervals."""
     rows = [
         ("Tie-break − coarse", -0.01, -0.16, 0.12, ORANGE),
         ("Coarse − untrained", 0.05, -0.06, 0.18, BLUE),
@@ -158,6 +163,7 @@ def partial_credit_figure(out: Path) -> None:
 
 
 def per_sample_figure(out: Path) -> None:
+    """Plot second-round performance when initially failing samples count as zero."""
     # Differences for the second-round writer versus the prompted writer.
     # Failed initial programs count as zero in the per-sample score.
     rows = [
@@ -195,6 +201,7 @@ def per_sample_figure(out: Path) -> None:
 
 
 def final_results_figure(out: Path) -> None:
+    """Compare conditional editability gains with all-sample gains."""
     rows = [
         ("DPO+NLL, first round", 0.34, 0.17, 0.53, 0.13, 0.00, 0.28, BLUE),
         ("DPO+NLL, second round", 0.54, 0.32, 0.77, 0.14, -0.01, 0.29, ORANGE),
@@ -205,7 +212,16 @@ def final_results_figure(out: Path) -> None:
     )
     ys = list(range(len(rows)))[::-1]
     for y, row in zip(ys, rows, strict=True):
-        label, conditional, conditional_low, conditional_high, sample, sample_low, sample_high, color = row
+        (
+            label,
+            conditional,
+            conditional_low,
+            conditional_high,
+            sample,
+            sample_low,
+            sample_high,
+            color,
+        ) = row
         forest_point(
             conditional_ax,
             y,
@@ -255,6 +271,7 @@ def final_results_figure(out: Path) -> None:
 
 
 def main() -> None:
+    """Generate selected slide-ready figures from the recorded report values."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=Path("results/figures"))
     parser.add_argument(

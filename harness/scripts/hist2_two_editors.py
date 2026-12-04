@@ -62,6 +62,7 @@ def within_task_r(by_task, n=5000, seed=20261105):
     tasks = sorted(by_task)
 
     def r_of(ts):
+        """Pool task-centred scores for the selected tasks and correlate them."""
         xs, ys = [], []
         for t in ts:
             pts = by_task[t]
@@ -77,6 +78,7 @@ def within_task_r(by_task, n=5000, seed=20261105):
 
 
 def main() -> None:
+    """Compare program-level editing scores from two editor configurations."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--suffix", required=True, help="second editor's config suffix, e.g. _phi4")
     args = parser.parse_args()

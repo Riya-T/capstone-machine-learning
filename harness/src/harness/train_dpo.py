@@ -219,6 +219,7 @@ def optimizer_steps(
 
 
 def train(args: argparse.Namespace) -> None:
+    """Fine-tune a causal language model with QLoRA DPO and optional chosen NLL."""
     try:
         import bitsandbytes as bnb
         import torch
@@ -314,6 +315,7 @@ def train(args: argparse.Namespace) -> None:
 
 
 def parser() -> argparse.ArgumentParser:
+    """Build the DPO trainer's command-line argument parser."""
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("preferences", type=Path, help="scorer-generated preferences.jsonl")
     result.add_argument("--model", default="Qwen/Qwen2.5-Coder-7B-Instruct")
@@ -343,6 +345,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    """Parse command-line options and start DPO fine-tuning."""
     train(parser().parse_args())
 
 

@@ -61,6 +61,7 @@ def whole(node):
 
 
 def design(code: str) -> str:
+    """Classify undo behavior as state-save, opposite-operation, or entries."""
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -128,12 +129,14 @@ def design(code: str) -> str:
 
 
 def group(code: str) -> str:
+    """Classify whether program state is nested and private or public."""
     if n.nested(code):
         return "nested"
     return "not nested, private" if n.private_state(code) else "not nested, public"
 
 
 def table(rows, title) -> None:
+    """Print undo success counts grouped by state and design classification."""
     t = defaultdict(lambda: [0, 0])
     for r in rows:
         t[(r["group"], r["design"])][0] += r["works"]
@@ -144,6 +147,7 @@ def table(rows, title) -> None:
 
 
 def stored(_args) -> None:
+    """Summarize undo designs and outcomes from already collected trials."""
     rows, composed = [], Counter()
     for writers, suffixes in n.WRITERS.items():
         for suf in suffixes:
@@ -247,6 +251,7 @@ def expected(rows) -> None:
 
 
 def probe(args) -> None:
+    """Summarize undo implementation and outcome data from a probe run."""
     root = Path(args.out or n.KINDS[args.kind]["out"])
     arms, entries = n.load_manifest(root)
     status = {}
@@ -269,6 +274,7 @@ def probe(args) -> None:
 
 
 def main() -> None:
+    """Dispatch stored-trial and direct-probe undo design analyses."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("stored")

@@ -134,6 +134,7 @@ def outline_program(files: dict[str, bytes], opened: Iterable[str]) -> str:
 
 
 def all_names(files: dict[str, bytes]) -> list[str]:
+    """List qualified function and class names defined across program files."""
     names = []
     for path in sorted(files):
         with contextlib.suppress(SyntaxError):

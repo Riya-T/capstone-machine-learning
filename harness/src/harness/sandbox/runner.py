@@ -76,12 +76,26 @@ class Runner(Protocol):
     """What callers use of a runner; SandboxRunner (Docker) and
     ApptainerRunner both provide it."""
 
-    def ensure_image(self) -> str: ...
+    def ensure_image(self) -> str:
+        """Ensure the configured image exists and return its content identity."""
+        ...
+
     @property
-    def image_id(self) -> str: ...
-    def existing_image_id(self) -> str | None: ...
-    def run(self, request: RunRequest) -> RunResult: ...
-    def sweep(self) -> int: ...
+    def image_id(self) -> str:
+        """Return the image content identity, building it if needed."""
+        ...
+
+    def existing_image_id(self) -> str | None:
+        """Return the local image identity without building the image."""
+        ...
+
+    def run(self, request: RunRequest) -> RunResult:
+        """Execute a command in the isolated sandbox."""
+        ...
+
+    def sweep(self) -> int:
+        """Remove abandoned containers owned by this runner."""
+        ...
 
 
 def make_runner(cfg: ExperimentConfig, owner: str = "harness") -> Runner:
@@ -96,6 +110,8 @@ def make_runner(cfg: ExperimentConfig, owner: str = "harness") -> Runner:
 
 @dataclass(frozen=True)
 class RunRequest:
+    """Files, command, and optional timeout for one sandbox execution."""
+
     files: Mapping[str, bytes]  # relative path -> contents, placed under /work
     command: Sequence[str]  # run with /work as the working directory
     timeout_s: float | None = None  # overrides the config's timeout_s
@@ -103,6 +119,8 @@ class RunRequest:
 
 @dataclass(frozen=True)
 class RunResult:
+    """Sandbox status, output streams, files, and resource metadata."""
+
     status: Status
     exit_code: int | None
     stdout: str
@@ -119,6 +137,8 @@ class RunResult:
 
 
 class SandboxRunner:
+    """Run programs in resource-limited Docker containers."""
+
     def __init__(self, cfg: SandboxConfig, owner: str = "harness") -> None:
         self.cfg = cfg
         # A second label scopes sweep() to this owner's containers, so two
@@ -163,6 +183,7 @@ class SandboxRunner:
     # -- running --
 
     def run(self, request: RunRequest) -> RunResult:
+        """Execute the request in a fresh container and capture its outputs."""
         timeout = request.timeout_s if request.timeout_s is not None else self.cfg.timeout_s
         name = f"harness-{uuid.uuid4().hex[:16]}"
         start = time.monotonic()
@@ -329,9 +350,11 @@ class _CappedReader:
         stream.close()
 
     def join(self) -> None:
+        """Wait for the stream-draining thread to finish."""
         self._thread.join()
 
     def text(self) -> str:
+        """Decode retained stream bytes with replacement for invalid UTF-8."""
         return self.data.decode("utf-8", errors="replace")
 
 

@@ -87,6 +87,7 @@ def settings(cfg: ExperimentConfig) -> dict[str, Any]:
 
 
 def settings_hash(value: dict[str, Any]) -> str:
+    """Hash canonical experiment settings for pair-source compatibility."""
     text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 

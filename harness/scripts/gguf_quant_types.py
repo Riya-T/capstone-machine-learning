@@ -16,7 +16,20 @@ import re
 from pathlib import Path
 
 
+def quant_type_rules(tensors):
+    """Return anchored tensor-type rules and counts, excluding float tensors."""
+    lines, counts = [], {}
+    for tensor in tensors:
+        kind = tensor.tensor_type.name
+        if kind in ("F32", "F16", "BF16"):
+            continue
+        lines.append(f"^{re.escape(tensor.name)}$={kind.lower()}")
+        counts[kind] = counts.get(kind, 0) + 1
+    return lines, counts
+
+
 def main() -> None:
+    """Write anchored tensor-type rules matching a reference GGUF file."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("reference", type=Path, help="GGUF whose quant types to copy")
     parser.add_argument("out", type=Path)
@@ -24,13 +37,7 @@ def main() -> None:
 
     from gguf import GGUFReader
 
-    lines, counts = [], {}
-    for tensor in GGUFReader(args.reference).tensors:
-        kind = tensor.tensor_type.name
-        if kind in ("F32", "F16", "BF16"):
-            continue
-        lines.append(f"^{re.escape(tensor.name)}$={kind.lower()}")
-        counts[kind] = counts.get(kind, 0) + 1
+    lines, counts = quant_type_rules(GGUFReader(args.reference).tensors)
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{len(lines)} tensors: {counts}")
 

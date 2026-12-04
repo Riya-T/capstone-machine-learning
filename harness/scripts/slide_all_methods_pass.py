@@ -66,6 +66,7 @@ def fmt(x: float) -> str:
 
 
 def draw(out: Path) -> None:
+    """Draw initial base-task pass-rate differences against the baseline."""
     plt.rcParams["font.family"] = "DejaVu Sans"
     fig, ax = plt.subplots(figsize=(12, 6.4), dpi=200)
     fig.subplots_adjust(left=0.37, right=0.92, top=0.85, bottom=0.14)
@@ -115,6 +116,7 @@ def draw(out: Path) -> None:
 
 
 def main() -> None:
+    """Parse an output path and render the base-task pass-rate slide."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path,
                         default=Path(__file__).resolve().parents[1]

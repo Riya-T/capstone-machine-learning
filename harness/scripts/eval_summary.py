@@ -99,6 +99,7 @@ def task_results(cfg):
 
 
 def summarize(cfg, bootstrap: int = 0, seed: int = 20261105) -> str:
+    """Render task-level correctness, completion, and optional bootstrap results."""
     rows, endings, left_out = task_results(cfg)
     lines = [
         "| Task | Programs | Trials | Changes done before first failure | "
@@ -167,6 +168,7 @@ def bootstrap_lines(per_task, n, seed):
 
 
 def main() -> None:
+    """Print and optionally save the configured evaluation summary."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--out", type=Path, help="also write the table to this file")

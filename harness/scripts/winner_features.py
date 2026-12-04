@@ -240,6 +240,7 @@ def shifts(base, other, names, n, seed):
 
 
 def main() -> None:
+    """Report static-feature correlations, pair classification, and shifts."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", type=Path, action="append", required=True,
                         help="programs whose scores the features are correlated with")  # fmt: skip
@@ -269,6 +270,7 @@ def main() -> None:
         flat = [v for vs in per_task.values() for v in vs]
 
         def pooled_share(groups):
+            """Compute pooled classifier accuracy over task-level predictions."""
             return sum(sum(x) for x in groups) / sum(len(x) for x in groups)
 
         lo, hi = bootstrap(list(per_task.values()), pooled_share, n, seed)
@@ -301,6 +303,7 @@ def main() -> None:
                 common = sorted(base.keys() & other.keys())
 
                 def logit(rows):
+                    """Average standardized pair-classifier scores for program rows."""
                     x = np.array([[f[k] for k in names] for f in rows], dtype=float) / scale
                     return float(np.mean(x @ weights))
 

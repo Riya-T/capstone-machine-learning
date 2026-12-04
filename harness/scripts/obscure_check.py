@@ -26,6 +26,7 @@ from harness.sandbox.runner import make_runner
 
 
 def failed(result) -> list[str]:
+    """Return failed test names from the public and private initial checks."""
     cases = result.public.cases + result.initial.cases
     return [c.node_id.split("::")[-1] for c in cases if c.outcome != "passed"]
 
@@ -38,6 +39,7 @@ def renamed(program) -> dict[str, int]:
 
 
 def main() -> None:
+    """Run initial checks on obscured programs and report any regressions."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path)
     args = parser.parse_args()

@@ -70,6 +70,7 @@ def rate(row) -> float:
 
 
 def main() -> None:
+    """Compare saved evaluation datasets and print their paired metrics."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--other", required=True, type=Path)

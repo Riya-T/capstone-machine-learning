@@ -72,6 +72,7 @@ REFERENCES = (("base", "Base model, no training"), ("shorter", "Shorter program 
 
 
 def style() -> None:
+    """Apply consistent colors, axes, and typography to all report plots."""
     plt.rcParams.update({
         "figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "savefig.facecolor": SURFACE,
         "font.size": 9.5, "text.color": INK, "axes.labelcolor": INK_2,
@@ -84,10 +85,12 @@ def style() -> None:
 
 
 def title(fig, text) -> None:
+    """Add the report's left-aligned bold title to a figure."""
     fig.suptitle(text, x=0.01, ha="left", fontsize=11, fontweight="bold")
 
 
 def save(fig, out: Path, name: str) -> None:
+    """Write PNG/SVG versions of a figure and close the Matplotlib object."""
     for ext in ("png", "svg"):
         fig.savefig(out / f"{name}.{ext}", dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -106,6 +109,7 @@ def dot(ax, y, est, lo, hi, color, marker="o", text=None, label=None):
 
 
 def chance_line(ax) -> None:
+    """Mark the 50% ranking baseline on a probability axis."""
     ax.axvline(0.5, color=INK_3, linewidth=1, zorder=1)
     ax.annotate("chance", (0.5, 1), xycoords=("data", "axes fraction"), xytext=(0, 3),
                 textcoords="offset points", ha="center", va="bottom", color=INK_2,
@@ -113,6 +117,7 @@ def chance_line(ax) -> None:
 
 
 def share_axis(ax) -> None:
+    """Configure a probability axis from 20% through 100%."""
     ax.set_xlim(0.2, 1.0)
     ax.set_xticks([0.2, 0.4, 0.6, 0.8, 1.0])
     ax.xaxis.set_major_formatter(PercentFormatter(1.0))
@@ -140,6 +145,7 @@ def paired(base_cfg, other_cfg, n, seed):
 
 
 def methods_figure(writers, out, n, seed):
+    """Plot paired task differences and initial pass rates for writer methods."""
     base_cfg = load_config("configs/rtx5070_eval.yaml")
     rows = [(label, paired(base_cfg, load_config(path), n, seed)) for label, path in writers]
     fig, (left, right) = plt.subplots(
@@ -182,6 +188,7 @@ def methods_figure(writers, out, n, seed):
 
 
 def components(path):
+    """Return variance shares, program-mean reliability, and task count."""
     scores = scored_programs(load_config(path))[0]
     v = variance_components([variance_sums(p) for p in scores.values()])
     total = v["program"] + v["program x sequence"] + v["trial"]
@@ -190,6 +197,7 @@ def components(path):
 
 
 def variance_figure(out):
+    """Plot score-variance components across train, dev, and eval collections."""
     rows = [("Train", "configs/rtx5070_train.yaml"), ("Dev", "configs/rtx5070_pc.yaml"),
             ("Eval", "configs/rtx5070_eval.yaml")]  # fmt: skip
     data = [(name, *components(path)) for name, path in rows]
@@ -221,6 +229,7 @@ def variance_figure(out):
 
 
 def rows_of(path, set_name):
+    """Select implicit-reward records belonging to one named pair set."""
     return [row for row in file_pairs(path) if row["set"] == set_name]
 
 
@@ -232,12 +241,14 @@ def ranked(rows, name, n, seed):
         return accuracy_interval(rows, lambda r: r["chosen_tokens"] < r["rejected_tokens"], n, seed)
 
     def right(r):
+        """Whether the adapter's implicit reward ranks this pair correctly."""
         return r[f"{name}_chosen"] - r["base_chosen"] > r[f"{name}_rejected"] - r["base_rejected"]
 
     return accuracy_interval(rows, right, n, seed)
 
 
 def label_noise_figure(out, n, seed):
+    """Plot preference-ranking accuracy under random and per-program label noise."""
     noise = rows_of(DPO / "implicit_reward_noise.jsonl", "radon_evaltasks.jsonl")
     score = rows_of(DPO / "implicit_reward_scorenoise.jsonl", "radon_evaltasks.jsonl")
     groups = [
@@ -277,6 +288,7 @@ def label_noise_figure(out, n, seed):
 
 
 def heldout_figure(out, n, seed, eval_reliability):
+    """Plot held-out ranking for trained writers and matched-noise controls."""
     path = DPO / "implicit_reward_dpoall.jsonl"
     panels = [
         (rows_of(path, "radon_evaltasks.jsonl"), "Radon pairs ({}), labelled by MI"),
@@ -318,6 +330,7 @@ def heldout_figure(out, n, seed, eval_reliability):
 
 
 def main() -> None:
+    """Generate selected method, variance, noise, and held-out figures."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--writer", action="append", default=[], help="label=config")
     parser.add_argument("--only", action="append", default=[],

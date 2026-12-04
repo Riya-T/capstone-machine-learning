@@ -30,6 +30,7 @@ FIELDS = (
 
 
 def select_families(result, method, *, tolerance, size_field="python_lines"):
+    """Select whole families using initial pass status and source-size tolerance."""
     if result.get("size_matched_sensitivity"):
         raise EvaluationError("Start from the primary report, not another matched subset")
     if (
@@ -111,6 +112,7 @@ def select_families(result, method, *, tolerance, size_field="python_lines"):
 
 
 def run_size_match(directory, method, output, *, tolerance, size_field="python_lines"):
+    """Build and publish a size-matched sensitivity analysis without inference."""
     result, source_hash = read_comparison(directory)
     selection = select_families(result, method, tolerance=tolerance, size_field=size_field)
     selection.update(source_report_sha256=source_hash, purpose=result["purpose"])

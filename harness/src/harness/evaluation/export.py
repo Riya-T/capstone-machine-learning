@@ -44,6 +44,7 @@ def read_snapshot(path: Path):
     started = time.monotonic()
 
     def progress(*_):
+        """Abort a long-running SQLite backup after the snapshot time limit."""
         if time.monotonic() - started > 15:
             raise EvaluationError("Timed out taking a consistent read-only database snapshot")
 

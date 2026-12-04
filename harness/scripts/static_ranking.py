@@ -50,6 +50,8 @@ from harness.store import Store
 
 @dataclass(frozen=True)
 class RankedProgram:
+    """Program source plus its static preference score and provenance."""
+
     candidate_id: str
     files: dict[str, bytes]
     score: float
@@ -229,6 +231,7 @@ def build_preferences(
 
 
 def main() -> None:
+    """Create and write within-task preference pairs from static MI rankings."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument(

@@ -77,6 +77,7 @@ def _signs(a: Sequence[Fraction], b: Sequence[Fraction]) -> list[int]:
 
 
 def strict(a: Sequence[Fraction], b: Sequence[Fraction]) -> Verdict:
+    """Choose a candidate only when every sequence strictly agrees."""
     signs = _signs(a, b)
     if 1 in signs and -1 in signs:
         return "inconsistent"
@@ -86,6 +87,7 @@ def strict(a: Sequence[Fraction], b: Sequence[Fraction]) -> Verdict:
 
 
 def weak_dominance(a: Sequence[Fraction], b: Sequence[Fraction]) -> Verdict:
+    """Choose a candidate when it wins at least one sequence and loses none."""
     signs = _signs(a, b)
     if 1 in signs and -1 in signs:
         return "inconsistent"
@@ -143,6 +145,8 @@ class CandidateRecord:
 
 @dataclass(frozen=True)
 class TaskRecord:
+    """Scoring inputs for one task, including its candidates and trial results."""
+
     task_id: str
     prompt: str  # the writer prompt, the DPO prompt
     sequence_ids: tuple[str, ...]
@@ -271,6 +275,8 @@ def trial_score(steps: Mapping[int, str], length: int) -> TrialScore:
 
 @dataclass(frozen=True)
 class CandidateScores:
+    """Per-repetition and per-sequence scores for one candidate program."""
+
     candidate_id: str
     rep_scores: tuple[tuple[int, ...], ...]  # per sequence, per rep
     # Full partial scores, present only for the partial_credit rule.
@@ -280,18 +286,22 @@ class CandidateScores:
 
     @property
     def means(self) -> tuple[Fraction, ...]:
+        """Return exact mean scores by sequence under the base rule."""
         # Exact fractions, so equal means compare equal (no float rounding).
         return tuple(Fraction(sum(reps), len(reps)) for reps in self.rep_scores)
 
     @property
     def aggregate(self) -> Fraction:
+        """Return the mean across sequence means under the aggregate rule."""
         return self.aggregate_for("aggregate")
 
     def means_for(self, rule: str) -> tuple[Fraction, ...]:
+        """Return exact per-sequence means using the named scoring rule."""
         scores = self.scores_for(rule)
         return tuple(Fraction(sum(reps), len(reps)) for reps in scores)
 
     def scores_for(self, rule: str) -> tuple[tuple[int | Fraction, ...], ...]:
+        """Select base or partial-credit repetition scores for a scoring rule."""
         if rule == "partial_credit":
             if self.partial_rep_scores is None:
                 raise ValueError("partial-credit scores were not computed")
@@ -299,6 +309,7 @@ class CandidateScores:
         return self.rep_scores
 
     def aggregate_for(self, rule: str) -> Fraction:
+        """Average sequence means for the named scoring rule."""
         means = self.means_for(rule)
         return sum(means, Fraction(0)) / len(means)
 
@@ -309,6 +320,8 @@ class CandidateScores:
 
 @dataclass(frozen=True)
 class Comparison:
+    """A decided or tied comparison between two scored candidates."""
+
     a: CandidateScores
     b: CandidateScores
     verdict: Verdict
@@ -317,6 +330,7 @@ class Comparison:
 
     @property
     def margin(self) -> Fraction:
+        """Sum absolute per-sequence mean differences for prioritizing pairs."""
         return sum(
             (
                 abs(x - y)
@@ -340,11 +354,15 @@ class Comparison:
 
 @dataclass
 class ScoreResult:
+    """Preference pairs and the detailed report produced by the scorer."""
+
     pairs: list[dict]  # training pairs under the configured rule and mode
     report: dict
 
 
 class Scorer:
+    """Build deterministic preference pairs from stored editing outcomes."""
+
     def __init__(self, cfg: ScorerConfig, editor_reps: int) -> None:
         if cfg.rule not in RULES:
             raise ConfigError(f"scorer.rule: unknown rule {cfg.rule!r}; known: {sorted(RULES)}")
@@ -558,6 +576,7 @@ class Scorer:
     def build(
         self, tasks: Sequence[TaskRecord], load_program: Callable[[str], Mapping[str, bytes]]
     ) -> ScoreResult:
+        """Score tasks, derive candidate pairs, and assemble report statistics."""
         report: dict = {
             "primary": {
                 "rule": self.cfg.rule,
@@ -806,6 +825,7 @@ def summary_table(report: dict) -> str:
     for name, combo in report["combinations"].items():
 
         def rate(value):
+            """Format a rate for the text report, preserving unavailable values."""
             return "-" if value is None else f"{value:.2f}"
 
         out.append(

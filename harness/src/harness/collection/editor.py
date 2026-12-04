@@ -168,6 +168,8 @@ class _Unusable(Exception):
 
 @dataclass(frozen=True)
 class EditOutcome:
+    """Return one editing step's final program, status, and resource usage."""
+
     status: EditStatus
     program: Program  # the files after the step (everything applied so far)
     # done, checks_passed, max_turns, max_total_tokens, wall_time,
@@ -184,6 +186,8 @@ class EditOutcome:
 
 
 class Editor:
+    """Run bounded, feedback-driven editing sessions for individual changes."""
+
     def __init__(
         self,
         cfg: EditorConfig,
@@ -216,9 +220,11 @@ class Editor:
         turns = wasted = calls = tokens_in = tokens_out = 0
 
         def note(text: str) -> None:
+            """Keep a bounded one-line summary of the latest editor reply."""
             history.append(_cut(f"Turn {turns}: {text}", HISTORY_LINE_CHARS))
 
         def finish(status: EditStatus, reason: str, cause: str = "") -> EditOutcome:
+            """Build the terminal outcome using the current edits and counters."""
             return EditOutcome(
                 status=status,
                 program=dict(files),

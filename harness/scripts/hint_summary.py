@@ -25,15 +25,35 @@ from diagnostics import bootstrap, scored_programs
 from harness.config import load_config
 
 
+def score_summary(records, scores, hints):
+    """Group initial-pass counts and edited scores by first-sample hint index."""
+    passed = defaultdict(int)
+    edited = defaultdict(lambda: defaultdict(list))
+    task_scores = defaultdict(list)
+    for record in records:
+        for candidate in record.candidates:
+            hint = min(candidate.sample_indices) % len(hints)
+            passed[hint] += bool(candidate.initially_passed)
+            repetitions = scores[record.task_id].get(candidate.candidate_id)
+            if repetitions is not None:
+                score = mean([mean(row) for row in repetitions])
+                edited[hint][record.task_id].append(score)
+                task_scores[record.task_id].append(score)
+    return passed, edited, task_scores
+
+
 def mean(xs):
+    """Return the arithmetic mean, or NaN when no observations exist."""
     return sum(xs) / len(xs) if xs else math.nan
 
 
 def fmt(x, sign=False):
+    """Format a finite estimate, using a dash for NaN."""
     return "–" if math.isnan(x) else f"{x:+.2f}" if sign else f"{x:.2f}"
 
 
 def main() -> None:
+    """Summarize passing and edited program scores by design hint."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--bootstrap", type=int, default=10000)
@@ -42,20 +62,7 @@ def main() -> None:
     cfg = load_config(args.config)
     hints = cfg.writer.design_hints or ("",)
     scores, records, _ = scored_programs(cfg)
-
-    passed = defaultdict(int)
-    # hint -> task -> scores of its edited programs; task -> every edited score
-    edited = defaultdict(lambda: defaultdict(list))
-    task_scores = defaultdict(list)
-    for record in records:
-        for c in record.candidates:
-            hint = min(c.sample_indices) % len(hints)
-            passed[hint] += bool(c.initially_passed)
-            reps = scores[record.task_id].get(c.candidate_id)
-            if reps is not None:
-                score = mean([mean(r) for r in reps])
-                edited[hint][record.task_id].append(score)
-                task_scores[record.task_id].append(score)
+    passed, edited, task_scores = score_summary(records, scores, hints)
 
     tasks = sorted(task_scores)
     print(f"{len(tasks)} tasks; score = changes done per sequence, mean over sequences and reps")
@@ -67,6 +74,7 @@ def main() -> None:
         }
 
         def gap(values):
+            """Average within-task score deviations for a bootstrap sample."""
             return mean([d for ds in values for d in ds])
 
         low, high = bootstrap(per_task.values(), gap, args.bootstrap, args.seed)

@@ -104,6 +104,7 @@ def self_attr(node):
 
 
 def mutates(method) -> bool:
+    """Whether an AST method directly assigns or mutates a self attribute."""
     for n in ast.walk(method):
         if isinstance(n, (ast.Assign, ast.AugAssign, ast.Delete, ast.AnnAssign)):
             targets = n.targets if isinstance(n, (ast.Assign, ast.Delete)) else [n.target]
@@ -139,6 +140,7 @@ def changing_methods(cls) -> set[str]:
     memo: dict[str, bool] = {}
 
     def changes(name, seen=()):
+        """Check recursively whether a method or private helper mutates state."""
         if name not in memo:
             if name in seen:
                 return False
@@ -151,6 +153,7 @@ def changing_methods(cls) -> set[str]:
 
 
 def classes(tree):
+    """Return class definitions directly in a module's body."""
     return [n for n in tree.body if isinstance(n, ast.ClassDef)]
 
 
@@ -206,6 +209,7 @@ def trial_rows(suffixes):
 
 
 def boot(diffs, n=20000, seed=SEED):
+    """Return a mean difference and its task-resampled 95% interval."""
     rng = random.Random(seed)
     means = sorted(mean([diffs[rng.randrange(len(diffs))] for _ in diffs]) for _ in range(n))
     return mean(diffs), means[int(0.025 * n)], means[int(0.975 * n) - 1]
@@ -232,6 +236,7 @@ def within(rows, key, a, b, value):
 
 
 def observe(_args) -> None:
+    """Print stored trial outcomes by writer, design, and nesting status."""
     by_group = {g: trial_rows(s) for g, s in WRITERS.items()}
     print("| Writers | Copy label | Nested | Trials | Undo works, when reached | Mean score |")
     print("|---|---|---|---:|---:|---:|")
@@ -312,6 +317,7 @@ def observe(_args) -> None:
 
 
 def forward_call(fn: ast.FunctionDef, target: str) -> str:
+    """Build source for a forwarding call preserving the method's arguments."""
     a = fn.args
     parts = [p.arg for p in (*a.posonlyargs, *a.args)][1:]  # without self
     if a.vararg:
@@ -362,6 +368,7 @@ def variants(code: str):
         return None
 
     def build(with_renames: bool) -> str:
+        """Create a split-method variant, optionally renaming its call sites."""
         out = list(lines)
         if with_renames:
             for i, edits in renames.items():
@@ -488,6 +495,8 @@ def composed(code: str) -> set[str]:
 
 
 class Unmade(Exception):
+    """Raised when a source transformation cannot safely construct a variant."""
+
     pass
 
 
@@ -514,6 +523,7 @@ def pure(expr) -> bool:
 
 
 def stored_names(stmts) -> set[str]:
+    """Return names assigned or deleted by the given statements."""
     return {
         n.id
         for s in stmts
@@ -523,10 +533,13 @@ def stored_names(stmts) -> set[str]:
 
 
 class Substitute(ast.NodeTransformer):
+    """Substitute call arguments and rename locals in an inlined method body."""
+
     def __init__(self, args, renames):
         self.args, self.renames = args, renames
 
     def visit_Name(self, node):
+        """Replace loaded arguments and apply any collision-avoidance rename."""
         if isinstance(node.ctx, ast.Load) and node.id in self.args:
             return ast.copy_location(copy.deepcopy(self.args[node.id]), node)
         if node.id in self.renames:
@@ -623,6 +636,7 @@ def expand(call, target, methods, caller_names):
 
 
 def inline_block(stmts, methods, changing, caller_names, depth=0):
+    """Inline state-changing self calls recursively within a statement block."""
     out = []
     for s in stmts:
         call, target = call_statement(s, changing)
@@ -762,6 +776,7 @@ def load_manifest(root: Path):
 
 
 def prepare(args) -> None:
+    """Build, validate, and save eligible control/treatment source variants."""
     from harness.registry import load_tasks
     from harness.sandbox.evaluator import Evaluator
     from harness.sandbox.runner import make_runner
@@ -858,6 +873,7 @@ def one_step(editor, evaluator, backend, program, step):
 
 
 def run(args) -> None:
+    """Run one editing step for each saved variant and record the outcomes."""
     import logging
 
     from harness.collection.editor import Editor
@@ -932,6 +948,7 @@ def sign_test(b: int, c: int) -> float:
 
 
 def report(args) -> None:
+    """Compare paired variant outcomes and report task-bootstrap estimates."""
     root = Path(args.out or KINDS[args.kind]["out"])
     arms, entries = load_manifest(root)
     control, treated = arms
@@ -993,6 +1010,7 @@ def report(args) -> None:
 
 
 def main() -> None:
+    """Dispatch nesting probe observation, preparation, execution, or report."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("observe")

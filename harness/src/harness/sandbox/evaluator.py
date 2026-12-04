@@ -72,6 +72,8 @@ def pytest_collection_modifyitems(config, items):
 
 @dataclass(frozen=True)
 class CaseResult:
+    """Outcome and optional failure message for one collected pytest case."""
+
     node_id: str  # "path::test" or "path::Class::test", with "[params]" if any
     outcome: Outcome
     message: str = ""
@@ -79,6 +81,8 @@ class CaseResult:
 
 @dataclass(frozen=True)
 class CategoryResult:
+    """Aggregated status and captured output for one check category."""
+
     category: str
     status: CategoryStatus
     passed: int
@@ -106,20 +110,26 @@ class CategoryResult:
 
 @dataclass(frozen=True)
 class InitialEvaluation:
+    """Combined public/private results for a candidate's initial validation."""
+
     public: CategoryResult
     initial: CategoryResult
 
     @property
     def status(self) -> CategoryStatus:
+        """Combine public and private initial checks into one status."""
         return _combine(self.public, self.initial)
 
     @property
     def passed(self) -> bool:
+        """Whether both initial check categories passed."""
         return self.status == "passed"
 
 
 @dataclass(frozen=True)
 class StepEvaluation:
+    """Separate new-feature and regression results for one editing step."""
+
     new_feature: CategoryResult
     existing: CategoryResult
 
@@ -158,6 +168,8 @@ class _Job:
 
 
 class Evaluator:
+    """Run isolated pytest checks against writer and editor programs."""
+
     def __init__(self, runner: Runner, workers: int = 1) -> None:
         self.runner = runner
         # Sandbox runs that are independent of each other run this many at a
@@ -181,6 +193,7 @@ class Evaluator:
     # -- single categories --
 
     def run_category(self, program: Program, checks: CheckSet, category: str) -> CategoryResult:
+        """Run one test category in a sandbox and parse its result report."""
         files = dict(program)
         overlap = set(files) & (
             {f.path for f in checks.files} | {f"{PLUGIN_MODULE}.py", DESELECT_FILE}
@@ -194,6 +207,7 @@ class Evaluator:
         return category_result(category, result, checks)
 
     def check_initial(self, program: Program, task: Task) -> InitialEvaluation:
+        """Evaluate a candidate against visible and private initial checks."""
         public, initial = self.run_all(
             [
                 _Job(program, CheckSet(task.public_checks), "public"),
@@ -203,6 +217,7 @@ class Evaluator:
         return InitialEvaluation(public=public, initial=initial)
 
     def check_step(self, program: Program, step: Step) -> StepEvaluation:
+        """Evaluate new-feature tests and prior-behavior tests for a step."""
         new_feature, existing = self.run_all(
             [
                 _Job(program, step.tests.new_feature, "new_feature"),
@@ -228,6 +243,7 @@ class Evaluator:
         expectations: list[tuple[str, _Job, bool]] = []
 
         def expect(label: str, program: Program, checks: CheckSet, category: str, want: bool):
+            """Record a validation job and whether its result should pass."""
             expectations.append((label, _Job(program, checks, category), want))
 
         initial = {"public": CheckSet(task.public_checks), "initial": CheckSet(task.private_tests)}
@@ -306,6 +322,7 @@ def category_result(category: str, run: RunResult, checks: CheckSet) -> Category
     """
 
     def result(status: CategoryStatus, cases=(), detail="", cause="") -> CategoryResult:
+        """Build a category result from parsed cases and runner metadata."""
         passed = sum(c.outcome == "passed" for c in cases)
         return CategoryResult(
             category,

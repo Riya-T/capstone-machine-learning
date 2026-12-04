@@ -129,6 +129,7 @@ def headroom(scores):
 
 
 def sign(x):
+    """Return -1, 0, or 1 according to the sign of a numeric difference."""
     return (x > 0) - (x < 0)
 
 
@@ -184,6 +185,7 @@ def rank_correlation(scores):
 
 
 def ranks(xs):
+    """Return average zero-based ranks, assigning tied values equal ranks."""
     order = sorted(range(len(xs)), key=lambda i: xs[i])
     out = [0.0] * len(xs)
     i = 0
@@ -198,6 +200,7 @@ def ranks(xs):
 
 
 def pearson(a, b):
+    """Return Pearson correlation, or None when either input has zero variance."""
     n = len(a)
     ma, mb = sum(a) / n, sum(b) / n
     va = sum((x - ma) ** 2 for x in a)
@@ -274,7 +277,9 @@ def bootstrap(per_task, statistic, n, seed):
 
 
 def ratio(key):
+    """Build an agreement-rate statistic for one stability comparison type."""
     def statistic(counts_list):
+        """Pool task-level counts and return agreement among jointly decided pairs."""
         both = sum(c[key, "both"] for c in counts_list)
         return sum(c[key, "agree"] for c in counts_list) / both if both else float("nan")
 
@@ -327,6 +332,7 @@ def first_change_measures(cfg, scores, records):
 
 
 def measure_lines(per_measure):
+    """Format variance-component estimates for auxiliary first-change measures."""
     lines = [
         "Variance components of other measures of the first change:",
         "",
@@ -349,6 +355,7 @@ def measure_lines(per_measure):
 
 
 def report(scores, n, seed, pairs=None):
+    """Render headroom, decision stability, and variance diagnostics as Markdown."""
     lines = []
     rows = headroom(scores)
     k = len(rows)
@@ -409,6 +416,7 @@ def report(scores, n, seed, pairs=None):
         total_var = v["program"] + v["program x sequence"] + v["trial"]
 
         def program_share(sample):
+            """Calculate the program-level variance share in a resampled task set."""
             c = variance_components(sample)
             denominator = c["program"] + c["program x sequence"] + c["trial"]
             return c["program"] / denominator if denominator else float("nan")
@@ -446,6 +454,7 @@ def report(scores, n, seed, pairs=None):
 
 
 def main() -> None:
+    """Load configured writer scores and print their diagnostic summary."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path, action="append",
                         help="repeat to pool the programs of several writers")  # fmt: skip

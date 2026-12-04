@@ -102,6 +102,8 @@ word "undo".
 
 @dataclass(frozen=True)
 class Case:
+    """One writer program and first edit request used to elicit a design hint."""
+
     task_id: str
     collection: str
     candidate_id: str
@@ -113,6 +115,7 @@ class Case:
 
 
 def program_text(files: dict[str, bytes]) -> str:
+    """Render task files as a deterministic, labeled source listing."""
     return "\n".join(
         f"# file: {path}\n{files[path].decode('utf-8')}" for path in sorted(files)
     ).rstrip()
@@ -130,6 +133,7 @@ def samples_of(cfg, store, keys, task):
 
 
 def opened(path: Path):
+    """Load a config, its existing sandbox identity, and its task registry."""
     cfg = load_config(path)
     image_id = make_runner(cfg, owner=sandbox_owner(cfg)).existing_image_id()
     if image_id is None:
@@ -253,6 +257,7 @@ def pick(cases: list[Case]) -> list[Case]:
 
 
 def render(cases: list[Case]) -> str:
+    """Format selected failures as model-readable design examples."""
     parts = []
     for i, case in enumerate(cases, 1):
         parts.append(
@@ -263,6 +268,7 @@ def render(cases: list[Case]) -> str:
 
 
 def ask(prompt: str, seed: int) -> str:
+    """Request a seeded design-hint response from the configured local model."""
     body = {
         "model": MODEL,
         "messages": [{"role": "user", "content": prompt}],
@@ -310,7 +316,10 @@ HEADER = """\
 
 
 def write_configs(hint: str, attempt: int) -> None:
+    """Write dev/train config variants that reuse the accepted design hint."""
     class Literal(str):
+        """Mark YAML hint text for literal-block serialization."""
+
         pass
 
     yaml.add_representer(
@@ -344,6 +353,7 @@ def write_configs(hint: str, attempt: int) -> None:
 
 
 def main() -> None:
+    """Generate, validate, and save an editor-proposed writer design hint."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--skip", type=int, default=0, help="use the (skip+1)-th accepted answer")
     parser.add_argument("--dry-run", action="store_true", help="build the prompt only")

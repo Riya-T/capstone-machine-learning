@@ -40,6 +40,8 @@ from .storage import publish_new
 
 @dataclass(frozen=True)
 class Method:
+    """Identify a writer configuration and its optional training provenance."""
+
     id: str
     config: InputPath
     writer_model: str | None = None
@@ -49,6 +51,8 @@ class Method:
 
 @dataclass(frozen=True)
 class Plan:
+    """Declare the methods, seeds, outputs, and limits for a matched evaluation."""
+
     schema_version: int
     name: str
     output_dir: OutputPath
@@ -65,6 +69,8 @@ class Plan:
 
 @dataclass(frozen=True)
 class Prepared:
+    """Hold a validated plan, resolved configs, and its stable execution signature."""
+
     plan: Plan
     configs: tuple[ExperimentConfig, ...]
     signature: dict
@@ -88,6 +94,7 @@ def _schedule(plan):
 
 
 def prepare(path: Path) -> Prepared:
+    """Validate a plan and resolve its configs without running inference."""
     path = Path(path).resolve()
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf8"))
@@ -238,6 +245,7 @@ def prepare(path: Path) -> Prepared:
 
 
 def preview(prepared: Prepared) -> dict:
+    """Summarize the planned runs and safety checks without creating outputs."""
     p = prepared.plan
     writer_calls = edit_steps = turn_calls = output_tokens = 0
     for cfg in prepared.configs:

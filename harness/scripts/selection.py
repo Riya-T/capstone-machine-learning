@@ -73,10 +73,12 @@ def average_program(scores):
 
 
 def interval(values, n, seed):
+    """Bootstrap a mean interval over the supplied task-level gains."""
     return bootstrap(values, statistics.fmean, n, seed)
 
 
 def report(writers, n, seed):
+    """Render writer-level and task-level best-of-k selection results."""
     gains = {
         label: {
             (k, probe): {
@@ -144,6 +146,7 @@ def report(writers, n, seed):
 
 
 def main() -> None:
+    """Load writer scores and report held-out best-of-k selection gains."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--writer", action="append", required=True, help="label=config")
     parser.add_argument("--bootstrap", type=int, default=20000)

@@ -59,6 +59,8 @@ class TaskError(ValueError):
 
 @dataclass(frozen=True)
 class InitialBugSpec:
+    """Manifest paths and expected test categories for an initial planted bug."""
+
     path: InputPath
     must_fail: tuple[InitialCategory, ...]
     must_pass: tuple[InitialCategory, ...] = ()
@@ -66,6 +68,8 @@ class InitialBugSpec:
 
 @dataclass(frozen=True)
 class StepBugSpec:
+    """Manifest paths and expected test categories for a step-level bug."""
+
     path: InputPath
     must_fail: tuple[StepCategory, ...]
     must_pass: tuple[StepCategory, ...] = ()
@@ -73,6 +77,8 @@ class StepBugSpec:
 
 @dataclass(frozen=True)
 class ChangeSpec:
+    """Manifest description of one requested program change and its tests."""
+
     id: str
     kind: str  # e.g. concurrency_control; lets evaluation hold out whole kinds
     request: InputPath
@@ -85,6 +91,8 @@ class ChangeSpec:
 
 @dataclass(frozen=True)
 class StepSpec:
+    """Manifest reference and planted bugs for one sequence step."""
+
     change: str
     reference: InputPath | None = None  # overrides the shared `references` entry
     planted_bugs: tuple[StepBugSpec, ...] = ()
@@ -92,12 +100,16 @@ class StepSpec:
 
 @dataclass(frozen=True)
 class SequenceSpec:
+    """Ordered change steps that form one task editing sequence."""
+
     id: str
     steps: tuple[StepSpec, ...]
 
 
 @dataclass(frozen=True)
 class Manifest:
+    """Validated shape of a task's on-disk manifest file."""
+
     schema_version: int
     id: str
     family: str  # close variants share a family; a family lives in one split
@@ -122,11 +134,14 @@ Program = Mapping[str, bytes]  # relative POSIX path -> exact file bytes
 
 @dataclass(frozen=True)
 class TaskFile:
+    """A task-relative file and its exact bytes."""
+
     path: str  # relative to the task directory, POSIX separators
     content: bytes
 
     @property
     def text(self) -> str:
+        """Decode the file contents as UTF-8 prompt or test text."""
         return self.content.decode("utf-8")
 
 
@@ -143,6 +158,8 @@ class CheckSet:
 
 @dataclass(frozen=True)
 class StepTests:
+    """Public, new-feature, and existing-behavior checks for an edit step."""
+
     public: CheckSet  # editor-visible: initial + changes 1..k public checks
     new_feature: CheckSet  # change k's private tests
     existing: CheckSet  # initial private tests + changes 1..k-1 private tests
@@ -150,6 +167,8 @@ class StepTests:
 
 @dataclass(frozen=True)
 class PlantedBug:
+    """A deliberately incorrect program and its category expectations."""
+
     path: str
     program: Program
     must_fail: frozenset[str]
@@ -158,6 +177,8 @@ class PlantedBug:
 
 @dataclass(frozen=True)
 class Change:
+    """Loaded change request with public checks and hidden new-feature tests."""
+
     id: str
     kind: str
     request: str
@@ -168,6 +189,8 @@ class Change:
 
 @dataclass(frozen=True)
 class Step:
+    """One indexed change with its reference program, tests, and planted bugs."""
+
     number: int  # 1-based position in the sequence
     change: Change
     reference_path: str
@@ -178,6 +201,8 @@ class Step:
 
 @dataclass(frozen=True)
 class ChangeSequence:
+    """An ordered sequence of loaded editing steps."""
+
     id: str
     steps: tuple[Step, ...]
 
@@ -193,6 +218,8 @@ class WriterView:
 
 @dataclass(frozen=True)
 class Task:
+    """Fully loaded task data used by writing, editing, and evaluation stages."""
+
     id: str
     family: str
     split: str
@@ -210,9 +237,11 @@ class Task:
     task_version: str
 
     def writer_view(self) -> WriterView:
+        """Expose only the entry files, public spec, and public checks to writers."""
         return WriterView(self.entry_files, self.spec, self.public_checks)
 
     def sequence(self, sequence_id: str) -> ChangeSequence:
+        """Return the named sequence or raise ``KeyError`` if it is absent."""
         for sequence in self.sequences:
             if sequence.id == sequence_id:
                 return sequence
@@ -237,6 +266,7 @@ def load_template(path: Path, fields: frozenset[str] = TEMPLATE_FIELDS) -> strin
 
 
 def build_writer_prompt(view: WriterView, template: string.Template) -> str:
+    """Render the writer prompt with visible task files and public checks."""
     checks = "\n\n".join(
         f"### {PurePosixPath(f.path).name}\n\n```python\n{f.text.rstrip()}\n```"
         for f in view.public_checks
@@ -300,6 +330,7 @@ def scan_splits(tasks_dir: Path) -> dict[str, tuple[str, str]]:
 
 
 def load_task(task_dir: Path, rules: TasksConfig) -> Task:
+    """Validate and load one task directory under the configured task rules."""
     root = task_dir.resolve()
     manifest_path = root / MANIFEST
     if not manifest_path.is_file():
@@ -325,6 +356,7 @@ class _Loader:
         self.rules = rules
 
     def load(self) -> Task:
+        """Validate manifest relationships and construct the runtime task."""
         m = self.m
         if m.schema_version != SCHEMA_VERSION:
             raise TaskError(f"schema_version: expected {SCHEMA_VERSION}")

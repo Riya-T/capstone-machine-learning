@@ -60,6 +60,7 @@ def credit(new, existing, weight):
 
 
 def counts_path(runs_dir: Path, sandbox_hash: str) -> Path:
+    """Return the append-only partial-credit counts file for a sandbox key."""
     return Path(runs_dir) / "partial_credit" / f"{sandbox_hash[:16]}.jsonl"
 
 
@@ -69,6 +70,7 @@ def counts_key(task_id, task_version, candidate_id, sequence_id, rep, editor_has
 
 
 def read_counts(path: Path) -> dict[tuple, Counts]:
+    """Read stored counts keyed by trial identity; return empty if absent."""
     rows = {}
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():

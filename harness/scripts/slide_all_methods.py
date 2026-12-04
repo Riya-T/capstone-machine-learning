@@ -69,6 +69,7 @@ def fmt(x: float) -> str:
 
 
 def draw(out: Path) -> None:
+    """Draw the slide's comparison of trained writers and baselines."""
     plt.rcParams["font.family"] = "DejaVu Sans"
     fig, ax = plt.subplots(figsize=(12, 6.4), dpi=200)
     fig.subplots_adjust(left=0.37, right=0.92, top=0.85, bottom=0.14)
@@ -118,6 +119,7 @@ def draw(out: Path) -> None:
 
 
 def main() -> None:
+    """Parse an output path and render the all-methods slide figure."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path,
                         default=Path(__file__).resolve().parents[1]

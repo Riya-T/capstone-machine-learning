@@ -143,10 +143,12 @@ def _prune_source(data: bytes, names: frozenset[str]) -> bytes:
     replaced: dict[int, str] = {}  # 0-based line -> new text ("" deletes it)
 
     def first_line(stmt: ast.stmt) -> int:
+        """Return the first source line, including any decorators."""
         decorators = getattr(stmt, "decorator_list", [])
         return min([stmt.lineno, *(d.lineno for d in decorators)]) - 1
 
     def prune(body: list[ast.stmt]) -> None:
+        """Remove definitions reserved for later changes from this body."""
         doomed = [s for s in body if _only_for_later_changes(s, names)]
         for stmt in body:
             if stmt not in doomed:

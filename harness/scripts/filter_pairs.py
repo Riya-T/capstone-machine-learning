@@ -39,17 +39,22 @@ def source(reply: str) -> str:
 
 
 class _StripStrings(ast.NodeTransformer):
+    """Remove literal-only differences and docstrings from program syntax trees."""
+
     def visit_Expr(self, node):
+        """Drop standalone string expressions used as docstrings."""
         if isinstance(node.value, ast.Constant) and isinstance(node.value.value, str):
             return None  # docstring
         return self.generic_visit(node)
 
     def visit_Constant(self, node):
+        """Replace string constants so literal wording does not affect shape."""
         if isinstance(node.value, str):
             return ast.copy_location(ast.Constant(""), node)
         return node
 
     def visit_JoinedStr(self, node):
+        """Replace formatted string literals while retaining expression-free shape."""
         return ast.copy_location(ast.Constant(""), node)
 
 
@@ -65,14 +70,17 @@ class _Rename(ast.NodeTransformer):
         return self.names.setdefault(name, f"v{len(self.names)}")
 
     def visit_Name(self, node):
+        """Canonicalize eligible variable names throughout the syntax tree."""
         node.id = self._name(node.id)
         return node
 
     def visit_arg(self, node):
+        """Canonicalize argument names and remove their type annotations."""
         node.arg, node.annotation = self._name(node.arg), None
         return node
 
     def visit_Attribute(self, node):
+        """Canonicalize attribute names while preserving the receiver expression."""
         self.generic_visit(node)
         node.attr = self._name(node.attr)
         return node
@@ -100,6 +108,7 @@ def rep_wins(row: dict) -> int:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Filter pairs by task, repetition wins, and optional cosmetic similarity."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("source", type=Path)
     parser.add_argument("out", type=Path, nargs="?", help="output file (or use --dataset)")

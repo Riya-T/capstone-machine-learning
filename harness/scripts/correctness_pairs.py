@@ -31,7 +31,30 @@ from harness.sandbox.runner import make_runner
 from harness.store import Store
 
 
+def pair_rows(task_id, prompt, passing, failing, per_task, render, config_name):
+    """Pair each selected failing candidate with passing candidates cyclically."""
+    if not passing:
+        return []
+    rows = []
+    for i, rejected in enumerate(failing[:per_task]):
+        chosen = passing[i % len(passing)]
+        rows.append(
+            {
+                "task_id": task_id,
+                "prompt": prompt,
+                "chosen": render(chosen),
+                "rejected": render(rejected),
+                "chosen_id": chosen,
+                "rejected_id": rejected,
+                "rule": "correctness",
+                "source": {"config": config_name},
+            }
+        )
+    return rows
+
+
 def main() -> None:
+    """Write pairs of initially passing and failing writer programs."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--tasks-from", required=True, type=Path, help="editing pairs JSONL")
@@ -73,20 +96,16 @@ def main() -> None:
                     failing.append(candidate_id)
             if not passing:
                 continue
-            for i, rejected in enumerate(failing[: args.per_task]):
-                chosen = passing[i % len(passing)]
-                rows.append(
-                    {
-                        "task_id": task.id,
-                        "prompt": prompt,
-                        "chosen": render_program(store.get_blob(chosen)),
-                        "rejected": render_program(store.get_blob(rejected)),
-                        "chosen_id": chosen,
-                        "rejected_id": rejected,
-                        "rule": "correctness",
-                        "source": {"config": cfg.name},
-                    }
-                )
+            for row in pair_rows(
+                task.id,
+                prompt,
+                passing,
+                failing,
+                args.per_task,
+                lambda cid: render_program(store.get_blob(cid)),
+                cfg.name,
+            ):
+                rows.append(row)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     print(

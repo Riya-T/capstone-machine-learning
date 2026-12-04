@@ -130,6 +130,8 @@ print(json.dumps({
 
 
 class ApptainerRunner:
+    """Run programs in an isolated Apptainer image using the runner interface."""
+
     def __init__(self, cfg: SandboxConfig, sif: Path) -> None:
         self.cfg = cfg
         self.sif = Path(sif)
@@ -245,6 +247,7 @@ class ApptainerRunner:
     # -- running --
 
     def run(self, request: RunRequest) -> RunResult:
+        """Execute the request in a fresh Apptainer instance and capture outputs."""
         timeout = request.timeout_s if request.timeout_s is not None else self.cfg.timeout_s
         _ = self.image_id  # build and probe before the first run
         start = time.monotonic()

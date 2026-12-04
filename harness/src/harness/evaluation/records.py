@@ -34,6 +34,7 @@ def read_json(text: str | bytes):
     """Reject ambiguous keys and nonstandard numeric constants in saved evidence."""
 
     def pairs(items):
+        """Reject duplicate object keys before the JSON parser overwrites them."""
         out = {}
         for key, value in items:
             if key in out:
@@ -42,9 +43,11 @@ def read_json(text: str | bytes):
         return out
 
     def constant(value):
+        """Reject JSON's nonstandard NaN and infinity constants."""
         raise EvaluationError(f"Nonstandard JSON constant: {value}")
 
     def number(value):
+        """Parse finite floating-point values only."""
         result = float(value)
         if not math.isfinite(result):
             raise EvaluationError(f"Nonfinite JSON number: {value}")

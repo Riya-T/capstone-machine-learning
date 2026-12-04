@@ -143,6 +143,7 @@ def effect_cells(e):
 
 
 def main() -> None:
+    """Compare configured normal/ablation pairs and print pooled effects."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("configs", nargs="+", type=Path, help="normal, ablation, in pairs")
     parser.add_argument("--bootstrap", type=int, default=20000)

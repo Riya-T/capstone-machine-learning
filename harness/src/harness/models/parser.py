@@ -50,6 +50,8 @@ _LABEL = re.compile(r"^python file=(\S+)$")
 
 @dataclass(frozen=True)
 class ParseFailure:
+    """Describe why a model response could not be parsed as a program."""
+
     category: Category
     reason: Reason
     detail: str
@@ -61,11 +63,14 @@ class ParseFailure:
 
 @dataclass(frozen=True)
 class ParseResult:
+    """Hold parsed files on success or a structured failure on rejection."""
+
     files: dict[str, bytes] | None  # set when parsing succeeded
     failure: ParseFailure | None  # set when it didn't
 
     @property
     def ok(self) -> bool:
+        """Whether parsing produced a complete allowed-file mapping."""
         return self.failure is None
 
 

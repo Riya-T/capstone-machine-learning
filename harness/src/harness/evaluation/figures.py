@@ -16,6 +16,7 @@ from .records import EvaluationError
 
 
 def figure_data(result, source_hash):
+    """Select the saved estimates and provenance included in figure metadata."""
     # Figures consume the saved estimates and intervals, not selected successful trials.
     return dict(
         purpose=result["purpose"],
@@ -67,6 +68,7 @@ def _rate_points(ax, names, metrics, *, difference=False):
 
 
 def export_figures(directory, output):
+    """Render deterministic PNG/SVG plots from a verified comparison report."""
     result, source_hash = read_comparison(directory)
     try:
         import matplotlib
@@ -93,6 +95,7 @@ def export_figures(directory, output):
     )
 
     def save(name, figure):
+        """Serialize one figure in both supported formats and release it."""
         for extension in ("png", "svg"):
             stream = io.BytesIO()
             metadata = {"Software": "capstone-evaluation"} if extension == "png" else {"Date": None}

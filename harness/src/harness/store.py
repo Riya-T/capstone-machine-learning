@@ -55,6 +55,8 @@ FAILED: frozenset[str] = frozenset({"fail_new", "fail_existing", "fail_both", "b
 
 
 class StoreError(RuntimeError):
+    """Raised when persisted run results conflict with their recorded keys."""
+
     pass
 
 
@@ -86,6 +88,7 @@ def _input_file_hashes(section: Any, base_dir: Path) -> dict[str, str]:
     found: dict[str, str] = {}
 
     def walk(obj: Any, where: str) -> None:
+        """Find referenced files recursively in a config dataclass or value."""
         if isinstance(obj, Path):
             if obj.is_file():
                 found[where] = hashlib.sha256(obj.read_bytes()).hexdigest()
@@ -169,6 +172,8 @@ def sandbox_cfg_hash(cfg: ExperimentConfig, image_id: str) -> str:
 
 @dataclass(frozen=True)
 class CandidateKey:
+    """Stable identity for one writer sample within a task and prompt version."""
+
     task_id: str
     prompt_version: str  # registry.prompt_version of the writer prompt
     writer_cfg_hash: str
@@ -177,6 +182,8 @@ class CandidateKey:
 
 @dataclass(frozen=True)
 class Candidate:
+    """Stored parsed writer answer and its generation metadata."""
+
     key: CandidateKey
     # Hash of the parsed program (its blob). None when the output could not
     # be parsed; the raw text stays in model_calls either way.
@@ -193,6 +200,8 @@ class Candidate:
 
 @dataclass(frozen=True)
 class InitialCheck:
+    """Initial test outcome for one candidate under a task and sandbox version."""
+
     task_id: str
     task_version: str
     candidate_id: str
@@ -216,6 +225,8 @@ class TrialKey:
 
 @dataclass(frozen=True)
 class Checkpoint:
+    """Persisted outcome and resource measurements for one edit step."""
+
     trial: TrialKey
     step: int  # 1-based
     change_id: str
@@ -345,6 +356,8 @@ _TRIAL_COLUMNS = (
 
 
 class Store:
+    """Transactional SQLite store for immutable runs, candidates, and trials."""
+
     def __init__(self, runs_dir: Path) -> None:
         self.runs_dir = Path(runs_dir)
         self.blob_dir = self.runs_dir / "blobs"
@@ -369,6 +382,7 @@ class Store:
             )
 
     def close(self) -> None:
+        """Close the SQLite connection."""
         self._db.close()
 
     def __enter__(self) -> Store:
@@ -426,6 +440,7 @@ class Store:
         return run_id
 
     def get_run(self, run_id: str) -> dict:
+        """Load a run record, decoding its saved config and dirty flag."""
         row = self._db.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
         if row is None:
             raise KeyError(run_id)
@@ -460,6 +475,7 @@ class Store:
         return digest
 
     def get_blob(self, digest: str) -> dict[str, bytes]:
+        """Load a content-addressed program blob and verify its digest."""
         path = self.blob_dir / f"{digest}.json"
         try:
             data = path.read_bytes()
@@ -472,10 +488,12 @@ class Store:
     # -- candidates --
 
     def record_candidate(self, c: Candidate) -> None:
+        """Insert a writer sample once, rejecting conflicting repeated results."""
         row = {**asdict(c.key), **{k: v for k, v in asdict(c).items() if k != "key"}}
         self._insert_once("candidates", row, key=list(asdict(c.key)))
 
     def get_candidate(self, key: CandidateKey) -> Candidate | None:
+        """Return the candidate stored under an exact sample key, if any."""
         row = self._select_one("candidates", asdict(key))
         if row is None:
             return None
@@ -506,6 +524,7 @@ class Store:
     # -- initial checks --
 
     def record_initial_check(self, check: InitialCheck) -> None:
+        """Insert one initial evaluation result without overwriting prior evidence."""
         row = asdict(check)
         row["passed"] = int(row["passed"])
         row["report_json"] = json.dumps(row.pop("report"), sort_keys=True)
@@ -515,6 +534,7 @@ class Store:
     def get_initial_check(
         self, task_id: str, task_version: str, candidate_id: str, sandbox_hash: str
     ) -> InitialCheck | None:
+        """Return the initial result for a candidate and exact task/sandbox key."""
         row = self._select_one(
             "initial_checks",
             {
@@ -534,6 +554,7 @@ class Store:
     # -- checkpoints --
 
     def record_checkpoint(self, c: Checkpoint) -> None:
+        """Persist an edit outcome, allowing replacement only after infra errors."""
         row = {**asdict(c.trial), **{k: v for k, v in asdict(c).items() if k != "trial"}}
         key = [*_TRIAL_COLUMNS, "step"]
         existing = self._select_one("checkpoints", {k: row[k] for k in key})
@@ -548,6 +569,7 @@ class Store:
         self._insert_once("checkpoints", row, key=key)
 
     def trial_steps(self, trial: TrialKey) -> list[Checkpoint]:
+        """Return a trial's stored steps in ascending sequence order."""
         rows = self._db.execute(
             "SELECT * FROM checkpoints WHERE "
             + " AND ".join(f"{k} = ?" for k in _TRIAL_COLUMNS)
@@ -557,6 +579,7 @@ class Store:
         return [Checkpoint(trial=trial, **_columns(r, exclude=_TRIAL_COLUMNS)) for r in rows]
 
     def all_checkpoints(self) -> Iterator[Checkpoint]:
+        """Yield all checkpoints in stable trial-key and step order."""
         for r in self._db.execute(
             f"SELECT * FROM checkpoints ORDER BY {', '.join(_TRIAL_COLUMNS)}, step"
         ):
@@ -577,6 +600,7 @@ class Store:
     # -- model call cache (implements backends.CallCache) --
 
     def get(self, key: str) -> CachedCall | None:
+        """Load a cached model response and its optional token usage."""
         row = self._db.execute(
             "SELECT response_text, usage_json FROM model_calls WHERE key = ?", (key,)
         ).fetchone()
@@ -586,6 +610,7 @@ class Store:
         return CachedCall(row["response_text"], usage_from_dict(usage))
 
     def put(self, key: str, call: CachedCall) -> None:
+        """Persist a model response once under its deterministic cache key."""
         usage = usage_to_dict(call.usage)
         row = {
             "key": key,
@@ -670,6 +695,7 @@ def git_state(directory: Path) -> tuple[str, bool]:
     `directory`. Untracked files count as changes: they can affect a run."""
 
     def git(*args: str) -> str:
+        """Run one git query in the requested repository directory."""
         try:
             result = subprocess.run(
                 ["git", *args], cwd=directory, capture_output=True, text=True, check=True

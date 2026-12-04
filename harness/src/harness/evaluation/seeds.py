@@ -19,6 +19,7 @@ def _mean(values):
 
 
 def summarize_seeds(result):
+    """Summarize observed checkpoints while keeping families as uncertainty units."""
     coverage = None
     if "analysis_contract" in result:
         from .contract import check_contract
@@ -163,6 +164,7 @@ def summarize_seeds(result):
 
 
 def run_seed_summary(directory, output):
+    """Publish a checkpoint summary from a saved comparison report."""
     result, source_hash = read_comparison(directory)
     summary = summarize_seeds(result)
     summary["source_report_sha256"] = source_hash

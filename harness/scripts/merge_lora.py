@@ -21,6 +21,7 @@ PREFIX = "base_model.model."
 
 
 def main() -> None:
+    """Merge LoRA weight deltas shard-by-shard into a base model directory."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("base", type=Path)
     parser.add_argument("adapter", type=Path)

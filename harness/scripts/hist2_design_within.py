@@ -68,6 +68,7 @@ COMPARISONS = (
 
 
 def class_scores(path):
+    """Group each task's edited passing-program scores by inferred design."""
     """task -> design class -> scores of the edited passing programs."""
     scores, records, programs = scored_programs(load_config(path))
     out = defaultdict(lambda: defaultdict(list))
@@ -82,6 +83,7 @@ def class_scores(path):
 
 
 def compare(data, tasks, a, ka, b, kb, n=20000, seed=20261105):
+    """Bootstrap a paired difference between two writer/design groups."""
     pairs = [
         (mean(data[a][t][ka]), mean(data[b][t][kb]))
         for t in tasks
@@ -103,6 +105,7 @@ def compare(data, tasks, a, ka, b, kb, n=20000, seed=20261105):
 
 
 def main() -> None:
+    """Print per-task design scores and configured paired comparisons."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--suffix", default="", help="editor suffix of the configs, e.g. _phi4")
     args = parser.parse_args()

@@ -55,6 +55,7 @@ def line(name, diffs, n, seed):
 
 
 def main() -> None:
+    """Compare two writer groups pooled over selected history-suite seeds."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--group", action="append", required=True, help="NAME=suffix,suffix,...")
     parser.add_argument("--bootstrap", type=int, default=20000)

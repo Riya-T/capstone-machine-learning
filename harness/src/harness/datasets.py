@@ -51,11 +51,15 @@ MAX_VALIDATION_ERRORS = 20
 
 
 class DatasetError(ValueError):
+    """Raised when an immutable dataset cannot be created or validated."""
+
     pass
 
 
 @dataclass(frozen=True)
 class PairValidation:
+    """Summarize preference-pair counts and their collection settings."""
+
     pair_count: int
     per_task: dict[str, int]
     settings_hash: str
@@ -397,6 +401,7 @@ def _git() -> tuple[str | None, bool | None]:
     """The checked-out commit, and whether tracked files had changes."""
 
     def run(*args: str) -> str:
+        """Run one checked git command from the repository root."""
         return subprocess.run(
             ["git", *args], cwd=HARNESS, capture_output=True, text=True, check=True
         ).stdout
@@ -408,6 +413,7 @@ def _git() -> tuple[str | None, bool | None]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse dataset-management arguments and run the selected operation."""
     import argparse
 
     parser = argparse.ArgumentParser(

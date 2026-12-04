@@ -19,7 +19,10 @@ from .records import EvaluationError, read_json
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Reject model-list redirects so probes stay at the configured endpoint."""
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
+        """Raise instead of following a redirect during the local readiness probe."""
         raise EvaluationError("Model-list redirects are not followed")
 
 
@@ -51,9 +54,11 @@ def _docker(*arguments):
 
 
 def check_preflight(prepared, *, probe=False):
+    """Check execution readiness without creating runs or generating completions."""
     checks = []
 
     def record(name, status, detail):
+        """Append one named readiness result to the preflight report."""
         checks.append(dict(check=name, status=status, detail=detail))
 
     record(

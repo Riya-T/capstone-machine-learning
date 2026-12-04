@@ -64,6 +64,7 @@ def tokenize(rows: list[dict[str, str]], tokenizer: Any, max_length: int) -> lis
 
 
 def train(args: argparse.Namespace) -> None:
+    """Fine-tune a causal language model on completion-only program examples."""
     try:
         import bitsandbytes as bnb
         import torch
@@ -169,6 +170,7 @@ def train(args: argparse.Namespace) -> None:
 
 
 def parser() -> argparse.ArgumentParser:
+    """Build the SFT trainer's command-line argument parser."""
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument("programs", type=Path, help="scripts/sft_programs.py output")
     result.add_argument("--model", default="Qwen/Qwen2.5-Coder-7B-Instruct")
@@ -189,6 +191,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    """Parse command-line options and start supervised fine-tuning."""
     train(parser().parse_args())
 
 

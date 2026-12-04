@@ -11,10 +11,12 @@ FOUND = ["_hist2_rpo_d_reflect", "_hist2_rpo_d_reflect_s43", "_hist2_rpo_d_refle
 
 
 def share(sel):
+    """Return the fraction of selected trials that are private and non-nested."""
     return mean([not r[3] and r[6] is True for r in sel])
 
 
 def row(name, sel):
+    """Print the mechanism and outcome summary for one writer group."""
     undo = [r[4] for r in sel if r[4] is not None]
     pub = mean([not r[3] and r[6] is False for r in sel])
     print(
@@ -47,7 +49,8 @@ for nest in (False, True):
         if sel:
             undo = [r[4] for r in sel if r[4] is not None]
             print(
-                f"| found | {'yes' if nest else 'no'} | {'all private' if private else 'some public'} "
+                f"| found | {'yes' if nest else 'no'} | "
+                f"{'all private' if private else 'some public'} "
                 f"| {len(sel)} | {sum(undo)} of {len(undo)} | {mean([r[5] for r in sel]):.2f} |"
             )
 print()
@@ -63,7 +66,8 @@ sxx = sum((a - mx) ** 2 for a in xs)
 syy = sum((b - my) ** 2 for b in ys)
 slope = sxy / sxx
 print(
-    f"17 writers: correlation {sxy / math.sqrt(sxx * syy):.2f}, score = {my - slope * mx:.2f} + {slope:.2f} * share"
+    f"17 writers: correlation {sxy / math.sqrt(sxx * syy):.2f}, "
+    f"score = {my - slope * mx:.2f} + {slope:.2f} * share"
 )
 for suf in FOUND:
     sel = [r for r in found if r[0] == suf]

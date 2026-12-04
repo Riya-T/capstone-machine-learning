@@ -140,6 +140,7 @@ def bootstrap(values, n, seed):
 
 
 def main() -> None:
+    """Summarize how program size and function changes relate to editing results."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--bootstrap", type=int, default=10000)

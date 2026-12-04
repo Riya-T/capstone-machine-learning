@@ -46,6 +46,7 @@ def _mean(values):
 
 
 def joint_pass(result, method):
+    """Compare methods only on aligned parents that both initially passed."""
     reference = result["reference"]
     if method == reference or method not in result["methods"]:
         raise EvaluationError("Choose a non-reference method present in the report")
@@ -174,6 +175,7 @@ def joint_pass(result, method):
 
 
 def run_joint_pass(directory, method, output):
+    """Create a saved-only joint-pass analysis bundle from a comparison report."""
     result, source_hash = read_comparison(directory)
     summary = joint_pass(result, method)
     summary["source_report_sha256"] = source_hash
@@ -195,6 +197,7 @@ def run_joint_pass(directory, method, output):
     ]
 
     def display(value):
+        """Format an estimate as a percentage or an explicit unavailable value."""
         return "unavailable" if value is None else f"{value:.1%}"
 
     for row in summary["metrics"]:

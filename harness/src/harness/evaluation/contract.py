@@ -21,6 +21,7 @@ def _digest(body):
 
 
 def freeze_contract(prepared):
+    """Create a stable contract for the configured roster before inference."""
     # Read the planned roster, never infer an expected population from observed results.
     signature = prepared.signature
     body = dict(
@@ -52,6 +53,7 @@ def freeze_contract(prepared):
 
 
 def validate_contract(contract):
+    """Validate contract shape, roster fields, and its content-derived identity."""
     if not isinstance(contract, dict):
         raise EvaluationError("Analysis contract must be an object")
     body = {k: v for k, v in contract.items() if k != "contract_id"}
@@ -153,6 +155,7 @@ def validate_contract(contract):
 
 
 def check_contract(contract, datasets):
+    """Compare exported datasets with the frozen plan and report coverage issues."""
     validate_contract(contract)
     methods = {row["method"]: row for row in contract["methods"]}
     expected = {(name, seed) for name in methods for seed in contract["generation_seeds"]}
@@ -209,6 +212,7 @@ def check_contract(contract, datasets):
 
 
 def attach_contract(result, contract):
+    """Attach a successful coverage receipt to a comparison result."""
     receipt = check_contract(contract, result["source_datasets"])
     if not receipt["matches"]:
         raise EvaluationError("Frozen coverage check failed: " + "; ".join(receipt["issues"]))

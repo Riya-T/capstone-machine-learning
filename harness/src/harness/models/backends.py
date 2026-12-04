@@ -43,6 +43,8 @@ class BackendError(RuntimeError):
 
 @dataclass(frozen=True)
 class Usage:
+    """Provider-reported token counts and completion termination reason."""
+
     prompt_tokens: int | None
     completion_tokens: int | None
     # "stop" for a normal end; "length" means max_tokens cut the output off.
@@ -50,6 +52,8 @@ class Usage:
 
 
 class Backend(Protocol):
+    """Interface implemented by real, mock, and cached model clients."""
+
     last_usage: Usage | None
 
     @property
@@ -66,6 +70,7 @@ class Backend(Protocol):
 
 
 def make_backend(cfg: BackendConfig, seed: int) -> Backend:
+    """Construct the configured backend with a deterministic sampling seed."""
     if cfg.kind == "openai_compat":
         return OpenAICompatBackend(cfg, seed)
     if cfg.kind == "mock":
@@ -96,6 +101,8 @@ def _hash_json(value: object) -> str:
 
 
 class OpenAICompatBackend:
+    """Call a configured OpenAI-compatible chat-completions endpoint."""
+
     def __init__(
         self,
         cfg: BackendConfig,
@@ -112,6 +119,7 @@ class OpenAICompatBackend:
 
     @property
     def identity(self) -> str:
+        """Hash output-determining backend settings and its sampling seed."""
         # Operational settings (timeouts, retries) don't change answers, so
         # they stay out; base_url stays in
         # because the same model name on another server may be a different
@@ -129,6 +137,7 @@ class OpenAICompatBackend:
         )
 
     def generate(self, prompt: str, call_index: int = 0) -> str:
+        """Request one completion and record available provider usage."""
         body = {
             "model": self.cfg.model,
             "messages": [{"role": "user", "content": prompt}],
@@ -183,6 +192,8 @@ class OpenAICompatBackend:
 
 @dataclass(frozen=True)
 class MockResponse:
+    """One deterministic fixture answer, loaded from inline text or a file."""
+
     text: str | None = None
     file: InputPath | None = None  # relative to the fixture file
     # "length" simulates an answer cut off at max_tokens.
@@ -191,12 +202,16 @@ class MockResponse:
 
 @dataclass(frozen=True)
 class MockRule:
+    """Match prompts by regex and select one response using the backend seed."""
+
     match: str  # regular expression, searched anywhere in the prompt
     responses: tuple[MockResponse, ...]
 
 
 @dataclass(frozen=True)
 class MockFixtures:
+    """Ordered mock response rules parsed from a fixture document."""
+
     rules: tuple[MockRule, ...]
 
 
@@ -222,11 +237,13 @@ class MockBackend:
 
     @property
     def identity(self) -> str:
+        """Hash loaded response rules and seed so changed fixtures invalidate cache."""
         # Hash the loaded rules, not the fixture path, so editing a fixture or
         # a response file it points to invalidates cached answers.
         return _hash_json({"kind": "mock", "rules": self._rules, "seed": self.seed})
 
     def generate(self, prompt: str, call_index: int = 0) -> str:
+        """Return the first matching fixture response or raise on no match."""
         self.prompts.append(prompt)
         for pattern, responses in self._rules:
             if re.search(pattern, prompt):
@@ -272,6 +289,8 @@ def _load_mock_rules(path: Path) -> list[tuple[str, list[tuple[str, str]]]]:
 
 @dataclass(frozen=True)
 class CachedCall:
+    """A cached completion together with usage metadata, if available."""
+
     text: str
     usage: Usage | None
 
@@ -280,19 +299,27 @@ class CallCache(Protocol):
     """Where CachedBackend keeps answers. The store implements this on
     SQLite; tests use InMemoryCallCache."""
 
-    def get(self, key: str) -> CachedCall | None: ...
+    def get(self, key: str) -> CachedCall | None:
+        """Return the cache entry for a model-call key, if one exists."""
+        ...
 
-    def put(self, key: str, call: CachedCall) -> None: ...
+    def put(self, key: str, call: CachedCall) -> None:
+        """Store a model answer and usage metadata for replay."""
+        ...
 
 
 class InMemoryCallCache:
+    """Dictionary-backed call cache used by focused backend tests."""
+
     def __init__(self) -> None:
         self.calls: dict[str, CachedCall] = {}
 
     def get(self, key: str) -> CachedCall | None:
+        """Return a previously stored call, if present."""
         return self.calls.get(key)
 
     def put(self, key: str, call: CachedCall) -> None:
+        """Store the call for replay under its deterministic cache key."""
         self.calls[key] = call
 
 
@@ -320,9 +347,11 @@ class CachedBackend:
 
     @property
     def identity(self) -> str:
+        """Expose the wrapped backend's output identity."""
         return self.inner.identity
 
     def key(self, prompt: str, index: int) -> str:
+        """Build a cache key from backend identity, call position, and prompt."""
         return _hash_json([self.inner.identity, index, prompt])
 
     def generate(self, prompt: str, call_index: int | None = None) -> str:
@@ -352,4 +381,5 @@ def usage_to_dict(usage: Usage | None) -> dict | None:
 
 
 def usage_from_dict(data: dict | None) -> Usage | None:
+    """Restore optional provider usage metadata from its stored JSON mapping."""
     return None if data is None else Usage(**data)

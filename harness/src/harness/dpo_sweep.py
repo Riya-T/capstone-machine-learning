@@ -421,6 +421,7 @@ def record_jobs(
 
 
 def parser() -> argparse.ArgumentParser:
+    """Build the CLI parser for preparing sweeps and recording submitted jobs."""
     result = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = result.add_subparsers(dest="command", required=True)
     prepare_parser = commands.add_parser("prepare", help="create configs and per-seed manifests")
@@ -441,6 +442,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run a sweep-management command and return its process exit status."""
     args = parser().parse_args(argv)
     try:
         if args.command == "prepare":

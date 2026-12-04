@@ -125,6 +125,8 @@ def trial_scores(
 
 @dataclass(frozen=True)
 class Trial:
+    """Stored trial checkpoints associated with one task and candidate."""
+
     task: Task
     candidate_id: str
     sequence_id: str
@@ -133,6 +135,7 @@ class Trial:
 
 
 def setup(cfg):
+    """Resolve the current image and derive keys for the configured store."""
     image_id = make_runner(cfg, owner=sandbox_owner(cfg)).existing_image_id()
     if image_id is None:
         raise SystemExit("sandbox image not found; results are keyed by its id")
@@ -169,10 +172,12 @@ def iter_trials(cfg, store: Store, keys: Keys) -> Iterator[Trial]:
 
 
 def sidecar_path(cfg, keys: Keys) -> Path:
+    """Return the append-only file that stores backfilled hidden-test counts."""
     return counts_path(cfg.runs_dir, keys.sandbox)
 
 
 def sidecar_key(trial: Trial, c: Checkpoint, editor_hash: str) -> tuple:
+    """Identify one trial step and output program in the counts sidecar."""
     return counts_key(trial.task.id, trial.task.task_version, trial.candidate_id,
                       trial.sequence_id, trial.rep, editor_hash, c.step, c.output_blob)  # fmt: skip
 
@@ -181,6 +186,7 @@ read_sidecar = read_counts
 
 
 def needs_counts(c: Checkpoint) -> bool:
+    """Whether an out-of-turns checkpoint has output needing test counts."""
     return c.status == "budget_exhausted" and c.new_total is None and c.output_blob is not None
 
 
@@ -188,6 +194,7 @@ def needs_counts(c: Checkpoint) -> bool:
 
 
 def backfill(cfg, workers: int) -> None:
+    """Run hidden checks for eligible saved outputs and append their counts."""
     keys = setup(cfg)
     path = sidecar_path(cfg, keys)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -206,6 +213,7 @@ def backfill(cfg, workers: int) -> None:
     lock, stats = threading.Lock(), Counter()
 
     def run(job) -> None:
+        """Evaluate one pending step and append results unless infrastructure failed."""
         key, step, program = job
         result = evaluator.check_step(program, step)
         with lock:
@@ -236,11 +244,14 @@ def backfill(cfg, workers: int) -> None:
 
 @dataclass(frozen=True)
 class ProgramScores:
+    """Coarse and partial-credit scores for one candidate across all trials."""
+
     task_id: str
     candidate_id: str
     trials: dict[tuple[str, int], tuple[int, float]]  # (sequence, rep) -> (coarse, fine)
 
     def mean(self, which: Sequence[tuple[str, int]]) -> tuple[float, float]:
+        """Average coarse and fine scores over selected sequence/repetition cells."""
         coarse = sum(self.trials[t][0] for t in which) / len(which)
         fine = sum(self.trials[t][1] for t in which) / len(which)
         return coarse, fine
@@ -293,6 +304,7 @@ def score_programs(programs, lengths, weight, formula) -> tuple[dict, Counter]:
 
 
 def sign(x: float) -> int:
+    """Return -1, 0, or 1 using the analysis epsilon for ties."""
     return (x > EPS) - (x < -EPS)
 
 
@@ -353,10 +365,12 @@ def agreement_counts(progs, pred, target) -> dict[str, Counter]:
 
 
 def verdict(predicted: int, target: int) -> str:
+    """Describe whether a non-tied predicted order matches the target order."""
     return "target tie" if target == 0 else "agree" if predicted == target else "disagree"
 
 
 def rate(counter: Counter) -> float | None:
+    """Compute agreement among non-tied comparisons, if any were decided."""
     n = counter["agree"] + counter["disagree"]
     return counter["agree"] / n if n else None
 
@@ -386,6 +400,7 @@ def signal(scored, pred, target, bootstrap: int, seed: int) -> tuple[list[tuple]
 
 
 def fmt_rate(r, interval) -> str:
+    """Format an agreement estimate and optional confidence interval."""
     if r is None:
         return "-"
     if interval is None:
@@ -394,6 +409,7 @@ def fmt_rate(r, interval) -> str:
 
 
 def analyze(cfg, weight: float, bootstrap: int, seed: int) -> str:
+    """Render a task-bootstrap analysis of coarse and partial-credit scores."""
     programs, sources, lengths = load_steps(cfg)
     lines = [
         f"# Partial credit: {cfg.name}",
@@ -440,6 +456,7 @@ def sweep_pairs(scored, train_rep: int, check_rep: int) -> list[tuple[int, float
     the sign of its 0-3 gap on the check rep."""
 
     def gap(a, b, seqs, rep: int, i: int) -> float:
+        """Sum one score component's difference over the selected sequences."""
         return sum(a.trials[(s, rep)][i] - b.trials[(s, rep)][i] for s in seqs)
 
     out = []
@@ -483,12 +500,14 @@ def gap_sweep(scored, train_rep: int, check_rep: int, coarse_gap: int, gaps=SWEE
 
 
 def gap_sweep_report(cfg, weight: float, train_rep: int, check_rep: int) -> str:
+    """Render gap-sweep results checked against a separate repetition."""
     programs, _, lengths = load_steps(cfg)
     scored, left_out = score_programs(programs, lengths, weight, "mean")
     n = sum(len(p) for p in scored.values())
     rows = gap_sweep(scored, train_rep, check_rep, cfg.scorer.min_step_gap)
 
     def share(c: Counter, prefix: str = "") -> str:
+        """Format agreement/disagreement counts for one set of pairs."""
         a, d = c[f"{prefix}agree"], c[f"{prefix}disagree"]
         return f"{a} / {d} ({a / (a + d):.0%})" if a + d else "-"
 
@@ -523,6 +542,7 @@ def gap_sweep_report(cfg, weight: float, train_rep: int, check_rep: int) -> str:
 
 
 def main() -> None:
+    """Run partial-credit analysis, backfill, or gap-sweep CLI operations."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("backfill", help="run hidden tests on out-of-turns steps")

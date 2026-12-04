@@ -68,6 +68,8 @@ log = logging.getLogger("harness")
 
 @dataclass
 class CollectStats:
+    """Counters and paths accumulated while a collection run executes."""
+
     run_id: str = ""
     run_dir: Path = field(default_factory=Path)
     model_calls: int = 0  # calls that reached a model (cache misses)
@@ -88,6 +90,7 @@ class Keys:
 
     @classmethod
     def of(cls, cfg: ExperimentConfig, image_id: str) -> Keys:
+        """Resolve the writer, editor, and sandbox result keys for this run."""
         return cls(
             writer_cfg_hash(cfg), editor_cfg_hash(cfg, image_id), sandbox_cfg_hash(cfg, image_id)
         )
@@ -185,6 +188,7 @@ def score(
     *,
     run_id: str | None = None,
 ):
+    """Score stored trials, attach provenance, and write preference artifacts."""
     scorer = scorer or Scorer(cfg.scorer, cfg.editor.reps)
     template = load_template(cfg.writer.prompt_template)
     # Backfilled hidden-test counts for either partial-credit scoring mode.

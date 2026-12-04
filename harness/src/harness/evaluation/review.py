@@ -81,6 +81,7 @@ def _preview(root, digest):
 
 
 def make_review_pack(directory, output, *, stores=None):
+    """Publish immutable, human-readable failure cases with optional source previews."""
     result, source_hash = read_comparison(directory)
     stores = stores or {}
     if not set(stores) <= result["methods"].keys():
@@ -195,6 +196,7 @@ def make_review_pack(directory, output, *, stores=None):
 
 
 def compile_reviews(directory, annotation_paths, output):
+    """Validate reviewer annotations and compile them without assigning labels."""
     receipt = verify_report(directory)
     if receipt["kind"] != "review_pack":
         raise EvaluationError("Annotations require an immutable review pack")

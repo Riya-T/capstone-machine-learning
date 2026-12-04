@@ -37,6 +37,7 @@ def program_share(groups):
 
 
 def main() -> None:
+    """Report causal step completion patterns from stored editing trials."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", type=Path, required=True)
     args = parser.parse_args()

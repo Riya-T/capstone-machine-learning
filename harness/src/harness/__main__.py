@@ -34,6 +34,7 @@ log = logging.getLogger("harness")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    """Dispatch a harness CLI command and return its process exit status."""
     arguments = list(sys.argv[1:] if argv is None else argv)
     if arguments and arguments[0] in (
         "evaluate",
@@ -101,6 +102,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def validate_tasks(cfg) -> int:
+    """Check all configured tasks against their references and planted bugs."""
     runner = make_runner(cfg, owner=sandbox_owner(cfg))
     runner.ensure_image()
     evaluator = Evaluator(runner, workers=cfg.execution.sandbox_workers)

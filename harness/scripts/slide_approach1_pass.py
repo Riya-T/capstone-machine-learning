@@ -48,6 +48,7 @@ def fmt(x: float) -> str:
 
 
 def draw(out: Path) -> None:
+    """Draw initial base-task pass-rate differences for the DPO-only approach."""
     plt.rcParams["font.family"] = "DejaVu Sans"
     fig, ax = plt.subplots(figsize=(12, 5.6), dpi=200)
     fig.subplots_adjust(left=0.41, right=0.9, top=0.82, bottom=0.17)
@@ -90,6 +91,7 @@ def draw(out: Path) -> None:
 
 
 def main() -> None:
+    """Parse an output path and render the DPO-only pass-rate slide."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path,
                         default=Path(__file__).resolve().parents[1]

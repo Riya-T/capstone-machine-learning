@@ -34,6 +34,7 @@ from harness.store import Store
 
 
 def read_program(root: Path) -> dict[str, bytes]:
+    """Read a variant directory as a relative-path-to-bytes program mapping."""
     return {
         p.relative_to(root).as_posix(): p.read_bytes()
         for p in sorted(root.rglob("*"))
@@ -42,6 +43,7 @@ def read_program(root: Path) -> dict[str, bytes]:
 
 
 def failed_tests(result) -> list[str]:
+    """Return short test names for cases that did not pass."""
     return [c.node_id.split("::")[-1] for c in result.cases if c.outcome != "passed"]
 
 
@@ -71,6 +73,7 @@ def run_trial(editor, evaluator, backend, program, sequence) -> list[dict]:
 
 
 def main() -> None:
+    """Run configured variants through the editor and record trial outcomes."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--task", required=True)

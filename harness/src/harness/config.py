@@ -33,6 +33,8 @@ class ConfigError(ValueError):
 
 
 class PathKind(Enum):
+    """Distinguish paths that must exist from paths created by the pipeline."""
+
     INPUT = "input"  # must exist when the config is loaded
     OUTPUT = "output"  # created later by the pipeline; may not exist yet
 
@@ -67,6 +69,8 @@ class SequenceLengths:
 
 @dataclass(frozen=True)
 class TasksConfig:
+    """Select task files, splits, sequence lengths, and optional run limits."""
+
     dir: InputPath
     include: tuple[str, ...]
     sequence_length: SequenceLengths
@@ -104,6 +108,8 @@ class TasksConfig:
 
 @dataclass(frozen=True)
 class BackendConfig:
+    """Configure a model backend, generation limits, and retry behavior."""
+
     kind: Literal["openai_compat", "mock"]
     model: str
     temperature: float
@@ -139,6 +145,8 @@ class BackendConfig:
 
 @dataclass(frozen=True)
 class WriterConfig:
+    """Configure writer sampling, prompt templates, and optional design hints."""
+
     backend: BackendConfig
     samples_per_task: int  # proposal: up to 8 candidates per training task
     # string.Template file with exactly $entry_files, $spec and $public_checks.
@@ -181,6 +189,8 @@ class WriterConfig:
 
 @dataclass(frozen=True)
 class EditorBudget:
+    """Bound an editor attempt by turns, tokens, and wall-clock time."""
+
     max_turns: int
     max_total_tokens: int
     wall_time_s: float
@@ -198,6 +208,8 @@ REPLY_FIXES = ("strip_leading_whitespace", "label_single_block", "check_every_re
 
 @dataclass(frozen=True)
 class EditorConfig:
+    """Configure the editing protocol, prompt, budgets, and reply handling."""
+
     backend: BackendConfig
     # The editor turn loop (collection/editor.py); a different scaffold would
     # be a new Literal value.
@@ -260,6 +272,8 @@ class EditorConfig:
 
 @dataclass(frozen=True)
 class SandboxConfig:
+    """Set container image, resource limits, and writable scratch-space limits."""
+
     # Image tag. Results are keyed by the image's content id, resolved by the
     # runner at start-up, so rebuilding under the same tag can't reuse stale
     # results.
@@ -311,6 +325,8 @@ class PartialCreditConfig:
 
 @dataclass(frozen=True)
 class ScorerConfig:
+    """Choose preference ranking, pair selection, and optional tie-breaking."""
+
     # Validated against the scorer's rule registry when the scorer is built,
     # not here, so adding a rule never requires touching the config schema.
     rule: str
@@ -366,6 +382,8 @@ class ExecutionConfig:
 
 @dataclass(frozen=True)
 class ExperimentConfig:
+    """Resolved immutable settings for one collection or evaluation run."""
+
     schema_version: int
     name: str
     seed: int  # base seed; per-call seeds are derived from it
@@ -393,6 +411,7 @@ class ExperimentConfig:
 
     @property
     def config_hash(self) -> str:
+        """Return the stable hash of the complete resolved configuration."""
         return stable_hash(self, self.base_dir)
 
     def component_hash(self, part: Any) -> str:

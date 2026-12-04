@@ -85,6 +85,7 @@ def ceiling(programs: dict[str, dict], reliability: float, draws: int, seed: int
 
 
 def main() -> None:
+    """Estimate how noisy labels limit preference-ranking accuracy."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("pairs", type=Path, help="Radon-ranked held-out pairs")
     parser.add_argument("rewards", type=Path, help="implicit_reward.py --out file covering them")

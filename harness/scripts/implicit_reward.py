@@ -36,12 +36,14 @@ from harness.train_dpo import chat_format, completion_logp, tokenize
 
 
 def config_pairs(path):
+    """Build the configured scorer's preference pairs from its saved store."""
     cfg = load_config(path)
     records, programs = load_records(cfg)
     return Scorer(cfg.scorer, cfg.editor.reps).build(records, programs.__getitem__).pairs
 
 
 def file_pairs(path):
+    """Read nonempty preference-pair records from a JSONL file."""
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
@@ -62,6 +64,7 @@ def accuracy_interval(rows, key, n, seed):
 
 
 def main() -> None:
+    """Score chosen/rejected completions under base and adapter model weights."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--model", required=True)
     parser.add_argument("--adapter", action="append", required=True, help="name=path")
@@ -141,6 +144,7 @@ def main() -> None:
         for name in names:
 
             def margin(r, name=name):
+                """Compute the adapter's implicit reward gap for one pair."""
                 return (r[f"{name}_chosen"] - r["base_chosen"]) - (
                     r[f"{name}_rejected"] - r["base_rejected"]
                 )

@@ -27,7 +27,24 @@ SWAPS = (
 )
 
 
+def transform_pair(pair: dict, flip: bool) -> dict:
+    """Return a pair copy with labels optionally reversed and status recorded."""
+    transformed = dict(pair)
+    if flip:
+        for chosen, rejected in SWAPS:
+            if chosen in transformed or rejected in transformed:
+                transformed[chosen], transformed[rejected] = (
+                    transformed.get(rejected),
+                    transformed.get(chosen),
+                )
+        if isinstance(transformed.get("margin"), (int, float)):
+            transformed["margin"] = -transformed["margin"]
+    transformed["flipped"] = flip
+    return transformed
+
+
 def main() -> None:
+    """Write a seeded copy of a pair file with the requested labels reversed."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("source", type=Path)
     parser.add_argument("out", type=Path)
@@ -40,14 +57,7 @@ def main() -> None:
     flipped = set(random.Random(args.seed).sample(range(len(pairs)), round(args.rate * len(pairs))))
     with args.out.open("w") as f:
         for i, pair in enumerate(pairs):
-            if i in flipped:
-                for a, b in SWAPS:
-                    if a in pair or b in pair:
-                        pair[a], pair[b] = pair.get(b), pair.get(a)
-                if "margin" in pair and isinstance(pair["margin"], (int, float)):
-                    pair["margin"] = -pair["margin"]
-            pair["flipped"] = i in flipped
-            f.write(json.dumps(pair, ensure_ascii=False) + "\n")
+            f.write(json.dumps(transform_pair(pair, i in flipped), ensure_ascii=False) + "\n")
     print(f"{args.out}: {len(flipped)} of {len(pairs)} pairs swapped (seed {args.seed})")
 
 

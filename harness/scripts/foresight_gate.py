@@ -33,10 +33,12 @@ from harness.registry import load_tasks
 
 
 def mean(xs):
+    """Return the arithmetic mean, or NaN when no observations exist."""
     return sum(xs) / len(xs) if xs else math.nan
 
 
 def with_reps(cfg, reps):
+    """Return a config copy limited to the requested editor repetitions."""
     return dataclasses.replace(cfg, editor=dataclasses.replace(cfg.editor, reps=reps))
 
 
@@ -65,10 +67,12 @@ def group(cfg, tasks, drop_early: bool):
 
 
 def program_mean(seqs):
+    """Average change-completion scores across sequences and repetitions."""
     return mean([mean(reps) for reps in seqs])
 
 
 def program_share(groups):
+    """Estimate the share of score variance attributable to programs."""
     v = variance_components([variance_sums(g[3]) for g in groups.values() if g[3]])
     if v is None:
         return math.nan
@@ -77,10 +81,12 @@ def program_share(groups):
 
 
 def fmt(x, spec=".2f"):
+    """Format an estimate, using a dash for NaN."""
     return "–" if isinstance(x, float) and math.isnan(x) else format(x, spec)
 
 
 def main() -> None:
+    """Compare plain and foresight writer outcomes across task families."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--plain", required=True, type=Path)
     parser.add_argument("--foresight", required=True, type=Path)

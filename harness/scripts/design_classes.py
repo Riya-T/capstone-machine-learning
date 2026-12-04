@@ -48,6 +48,7 @@ def source(program) -> str:
 
 
 def classify(code: str) -> str:
+    """Classify a program as history-logging, snapshot-based, or plain."""
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -116,6 +117,7 @@ def writer_rows(cfg, n, seed):
         }
 
         def gap(values):
+            """Average within-task score deviations for one design class."""
             return mean([d for ds in values for d in ds])
 
         low, high = bootstrap(per_task.values(), gap, n, seed) if per_task else (math.nan,) * 2
@@ -130,6 +132,7 @@ def writer_rows(cfg, n, seed):
 
 
 def main() -> None:
+    """Print per-writer design frequencies and editing outcomes."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--writer", action="append", required=True, help="label=config")
     parser.add_argument("--bootstrap", type=int, default=10000)

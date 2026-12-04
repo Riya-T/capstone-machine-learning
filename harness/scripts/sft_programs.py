@@ -34,7 +34,47 @@ from harness.sandbox.runner import make_runner
 from harness.store import Store
 
 
+def program_rows(
+    task_id,
+    prompt,
+    samples,
+    initial_check,
+    load_program,
+    max_programs,
+    *,
+    hints=(),
+    hinted_only=False,
+):
+    """Build SFT rows from distinct passing samples, respecting sample hints."""
+    if hinted_only and not hints:
+        raise ValueError("hinted_only requires at least one design hint")
+    seen, kept, rows = set(), 0, []
+    for sample in samples:
+        candidate_id = sample.candidate_id
+        if candidate_id is None or candidate_id in seen:
+            continue
+        if hinted_only and not hints[sample.key.sample_idx % len(hints)]:
+            continue
+        seen.add(candidate_id)
+        check = initial_check(candidate_id)
+        if check is None:
+            raise SystemExit(f"{task_id}: initial check missing for {candidate_id}")
+        if not check.passed or (max_programs is not None and kept >= max_programs):
+            continue
+        kept += 1
+        rows.append(
+            {
+                "task_id": task_id,
+                "candidate_id": candidate_id,
+                "prompt": prompt,
+                "completion": load_program(candidate_id),
+            }
+        )
+    return rows
+
+
 def main() -> None:
+    """Export passing writer programs as completion-only supervised examples."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--config", required=True, type=Path)
     parser.add_argument("--out", type=Path, help="output file (or use --dataset)")
@@ -70,35 +110,24 @@ def main() -> None:
     with Store(cfg.runs_dir) as store:
         for task in tasks.values():
             prompt = build_writer_prompt(task.writer_view(), template)
-            seen, kept = set(), 0
             limit = cfg.writer.samples_per_task
-            for sample in store.candidates(
+            samples = store.candidates(
                 task.id, prompt_version(prompt), keys.writer, limit=limit
-            ):
-                candidate_id = sample.candidate_id
-                if candidate_id is None or candidate_id in seen:
-                    continue
-                # Sample i was sent hint i mod n (collect._write_samples).
-                if args.hinted_only and not hints[sample.key.sample_idx % len(hints)]:
-                    continue
-                seen.add(candidate_id)
-                check = store.get_initial_check(
-                    task.id, task.task_version, candidate_id, keys.sandbox
+            )
+            rows.extend(
+                program_rows(
+                    task.id,
+                    prompt,
+                    samples,
+                    lambda cid, task=task: store.get_initial_check(
+                        task.id, task.task_version, cid, keys.sandbox
+                    ),
+                    lambda cid: render_program(store.get_blob(cid)),
+                    cfg.tasks.max_programs,
+                    hints=hints,
+                    hinted_only=args.hinted_only,
                 )
-                if check is None:
-                    raise SystemExit(f"{task.id}: initial check missing for {candidate_id}")
-                if not check.passed or kept >= cfg.tasks.max_programs:
-                    continue
-                kept += 1
-                completion = render_program(store.get_blob(candidate_id))
-                rows.append(
-                    {
-                        "task_id": task.id,
-                        "candidate_id": candidate_id,
-                        "prompt": prompt,
-                        "completion": completion,
-                    }
-                )
+            )
     text = "".join(json.dumps(r) + "\n" for r in rows)
     out = save_output(text, out=args.out, dataset=args.dataset, filename="sft_programs.jsonl")
     print(f"wrote {len(rows)} programs from {len({r['task_id'] for r in rows})} tasks -> {out}")
