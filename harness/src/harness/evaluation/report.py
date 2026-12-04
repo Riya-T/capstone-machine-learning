@@ -36,6 +36,7 @@ OPTIONAL_OUTPUT_NAMES = {"matching.json", "matching.csv"}
 
 
 def json_text(value):
+    """Render stable, strict JSON for a report artifact."""
     return json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
@@ -56,6 +57,7 @@ def _points(value):
 
 
 def render_markdown(result):
+    """Render the result summary with clear labels for evidence type and uncertainty."""
     title = {
         "fixture": "SYNTHETIC FIXTURE — not experimental evidence",
         "development": "Development comparison — not held-out evidence",

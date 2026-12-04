@@ -15,6 +15,7 @@ from .records import EvaluationError
 
 
 def check_existing(path: Path, data: bytes) -> bool:
+    """Accept an absent or byte-identical artifact; reject links and conflicting files."""
     if path.is_symlink():
         raise EvaluationError(f"Refusing symlinked output: {path}")
     if path.exists():

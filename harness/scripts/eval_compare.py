@@ -21,6 +21,7 @@ from harness.config import load_config
 
 
 def compare(base_cfg, other_cfg, n: int, seed: int) -> str:
+    """Render task-level metrics and paired-bootstrap differences for two writers."""
     base = {r["task_id"]: r for r in task_results(base_cfg)[0] if r["trials"]}
     other = {r["task_id"]: r for r in task_results(other_cfg)[0] if r["trials"]}
     common = sorted(base.keys() & other.keys())
@@ -64,6 +65,7 @@ def compare(base_cfg, other_cfg, n: int, seed: int) -> str:
 
 
 def rate(row) -> float:
+    """Return the initial-test pass fraction for a task result row."""
     return row["passing_samples"] / row["samples"] if row["samples"] else 0.0
 
 

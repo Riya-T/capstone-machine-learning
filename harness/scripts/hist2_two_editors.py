@@ -49,6 +49,7 @@ def program_means(path):
 
 
 def pearson(xs, ys):
+    """Return Pearson correlation, or NaN when either input has no variance."""
     mx, my = mean(xs), mean(ys)
     sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True))
     sxx = sum((x - mx) ** 2 for x in xs)

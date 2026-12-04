@@ -54,18 +54,21 @@ def read_json(text: str | bytes):
 
 
 def identifier(value: Any, where: str) -> str:
+    """Validate a path-free record identifier and return it unchanged."""
     if not isinstance(value, str) or not IDENTIFIER.fullmatch(value) or value.upper() in RESERVED:
         raise EvaluationError(f"{where}: expected a simple identifier, not a path")
     return value
 
 
 def integer(value: Any, where: str, minimum: int = 0) -> int:
+    """Require an integer at least `minimum`; booleans are not accepted as integers."""
     if type(value) is not int or value < minimum:
         raise EvaluationError(f"{where}: expected an integer >= {minimum}")
     return value
 
 
 def cost(value: Any, where: str, *, integral: bool = False) -> None:
+    """Validate an optional finite, nonnegative resource measurement."""
     if value is None:
         return
     if (

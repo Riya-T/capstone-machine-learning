@@ -60,6 +60,7 @@ def accuracy(programs: dict[str, dict], labels: dict[str, dict]) -> tuple[float,
 
 
 def noisy_labels(programs: dict[str, dict], reliability: float, rng: random.Random) -> dict:
+    """Create standardized per-program scores with the requested MI reliability."""
     labels = {}
     for task_id, task_programs in programs.items():
         mis = [mi for mi, _ in task_programs.values()]

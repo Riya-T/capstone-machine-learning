@@ -38,11 +38,13 @@ from harness.store import Store, TrialKey
 
 
 def mean(xs):
+    """Return the mean of finite values, or NaN when none remain."""
     xs = [x for x in xs if not math.isnan(x)]
     return sum(xs) / len(xs) if xs else math.nan
 
 
 def functions(program):
+    """Map each top-level function and class method to its AST representation."""
     out = {}
     for path, data in program.items():
         try:
@@ -60,6 +62,7 @@ def functions(program):
 
 
 def touched(before, after):
+    """Count pre-existing functions whose AST changed, or return None on invalid code."""
     fb, fa = functions(before), functions(after)
     if fb is None or fa is None:
         return None
@@ -129,6 +132,7 @@ def carryover(raw):
 
 
 def bootstrap(values, n, seed):
+    """Return a seeded percentile interval over task-level bootstrap samples."""
     rng = random.Random(seed)
     values = list(values)
     stats = sorted(mean([rng.choice(values) for _ in values]) for _ in range(n))

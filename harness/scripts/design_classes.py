@@ -80,14 +80,17 @@ def classify(code: str) -> str:
 
 
 def mean(xs):
+    """Return the arithmetic mean, or NaN when the input is empty."""
     return sum(xs) / len(xs) if xs else math.nan
 
 
 def fmt(x, sign=False):
+    """Format a finite estimate, using an en dash for missing values."""
     return "–" if math.isnan(x) else f"{x:+.2f}" if sign else f"{x:.2f}"
 
 
 def writer_rows(cfg, n, seed):
+    """Summarize passing and edited programs by inferred design class."""
     scores, records, programs = scored_programs(cfg)
     passed = defaultdict(int)
     edited = defaultdict(lambda: defaultdict(list))  # class -> task -> scores

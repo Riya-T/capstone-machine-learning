@@ -34,6 +34,7 @@ BUILTINS = set(dir(builtins))
 
 
 def source(reply: str) -> str:
+    """Join Python file blocks from a model reply into one source string."""
     return "\n".join(BLOCK.findall(reply))
 
 
@@ -78,6 +79,7 @@ class _Rename(ast.NodeTransformer):
 
 
 def shape(code: str) -> str:
+    """Normalize cosmetic source differences while retaining program structure."""
     tree = _StripStrings().visit(ast.parse(code))
     keep = set()
     for node in ast.walk(tree):
@@ -91,6 +93,7 @@ def shape(code: str) -> str:
 
 
 def rep_wins(row: dict) -> int:
+    """Count repetitions where the chosen program beats the rejected program."""
     chosen, rejected = row["chosen_scores"], row["rejected_scores"]  # [sequence][repetition]
     reps = len(chosen[0])
     return sum(sum(seq[i] for seq in chosen) > sum(seq[i] for seq in rejected) for i in range(reps))

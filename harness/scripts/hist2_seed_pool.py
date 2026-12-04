@@ -29,18 +29,21 @@ CONFIG = "../configs/rtx5070_hist2_eval{}.yaml"
 
 
 def per_sample(row):
+    """Return task-level progress per generated sample, counting failures as zero."""
     if row is None or not row["samples"] or not row["trials"]:
         return 0.0
     return row["passing_samples"] / row["samples"] * row["mean"]
 
 
 def load(suffixes, config=CONFIG):
+    """Load per-task result rows for each writer suffix."""
     return [
         {r["task_id"]: r for r in task_results(load_config(config.format(s)))[0]} for s in suffixes
     ]
 
 
 def line(name, diffs, n, seed):
+    """Format a paired-task difference summary and its bootstrap interval."""
     k = len(diffs)
     (_, _), (_, _), (lo, hi) = percentile_interval(diffs, n, seed)
     a = sum(d[0] for d in diffs) / k

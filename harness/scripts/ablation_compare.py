@@ -114,6 +114,7 @@ def score(steps, length):
 
 
 def steps_of(steps):
+    """Reduce trial steps to the fields used for exact replay comparison."""
     return [(c.step, c.status, c.output_blob) for c in steps]
 
 
@@ -134,6 +135,7 @@ def effect(scores, n, seed):
 
 
 def effect_cells(e):
+    """Format an effect summary row, including the no-data case."""
     if e is None:
         return "– | – | – | –"
     k, trials, a, b, (lo, hi) = e

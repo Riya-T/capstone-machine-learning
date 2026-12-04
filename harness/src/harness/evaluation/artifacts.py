@@ -41,10 +41,12 @@ WORKFLOW_FILES = {
 
 
 def encoded(value):
+    """Serialize a JSON artifact deterministically and reject non-finite numbers."""
     return (json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf8")
 
 
 def csv_bytes(rows, fields):
+    """Serialize CSV rows while escaping cells that spreadsheet software may execute."""
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=fields)
     writer.writeheader()
@@ -63,6 +65,7 @@ def csv_bytes(rows, fields):
 
 
 def publish_bundle(kind, files, directory, *, source_hash=None):
+    """Publish a complete named artifact bundle without replacing existing evidence."""
     if kind not in WORKFLOW_FILES or set(files) != WORKFLOW_FILES[kind]:
         raise EvaluationError("Unknown derived bundle or unsupported artifact names")
     directory = Path(directory)
@@ -85,6 +88,7 @@ def publish_bundle(kind, files, directory, *, source_hash=None):
 
 
 def read_comparison(directory):
+    """Load an integrity-verified original comparison and return its content hash."""
     # Import here so checksum verification can also recognize derived bundles.
     from .integrity import verify_report
 
@@ -97,6 +101,7 @@ def read_comparison(directory):
 
 
 def purpose_label(result):
+    """Return a human-readable label that distinguishes held-out and non-held-out data."""
     return {
         "fixture": "SYNTHETIC FIXTURE — not experimental evidence",
         "development": "Development data — not held-out evidence",

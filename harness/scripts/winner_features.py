@@ -111,6 +111,7 @@ def features(source: str) -> dict[str, float] | None:
 
 
 def nesting(node, depth=0) -> int:
+    """Return the deepest nesting level of control-flow blocks in an AST."""
     blocks = (ast.If, ast.For, ast.While, ast.With, ast.Try, ast.AsyncFor, ast.AsyncWith)
     deepest = depth
     for child in ast.iter_child_nodes(node):
@@ -119,6 +120,7 @@ def nesting(node, depth=0) -> int:
 
 
 def program_source(program) -> str:
+    """Join a stored program's Python files in stable path order."""
     return "\n".join(
         data.decode("utf-8", "replace")
         for path, data in sorted(program.items())
@@ -157,6 +159,7 @@ def score_correlations(paths, n, seed):
 
 
 def pair_features(path):
+    """Read preference pairs and return valid chosen/rejected feature rows."""
     rows = []
     for line in path.read_text(encoding="utf-8").splitlines():
         row = json.loads(line)
