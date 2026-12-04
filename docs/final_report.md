@@ -41,7 +41,10 @@ pass rate but shrinks the gain to +0.06. Controlled edits of programs show
 what the editor rewards. Undo works when each public method does its own
 work, and fails when a composite method calls the class's other
 state-changing methods: inlining those calls takes undo from 0 to 10 of 26
-programs. We release the pipeline, tasks, every preference pair, the
+programs. When the editor's own model writes the worked example instead of
+us, it describes no usable design and the trained writer gains nothing
+(+0.01, −0.07 to +0.10, three seeds), so the gains need a person to choose
+the design. We release the pipeline, tasks, every preference pair, the
 diagnostics and the controls.
 
 ## 1. Introduction
@@ -1132,6 +1135,65 @@ Two things stay open:
   underscores barely helps, what else those programs lack is not
   identified.
 
+### 7.9 A design the pipeline finds itself
+
+Every history-suite gain rests on train samples drawn with a worked example
+that we wrote, after a probe had shown which design the editor handles. So
+a person chose the design that the pairs then favour. Here the editor's own
+model writes the example instead (`scripts/reflect_example.py`). It is
+shown plain-prompt programs of the train tasks, with the first change of
+one sequence, the editor's attempt as a diff when it failed, and how many
+of the change's hidden tests passed. It is asked for a short design rule
+and a small example class for a made-up specification, naming no task,
+class, change or undo. The first answer that parses and names none of
+these is the hint. A dev gate comes before the collection (at least 15% of
+hinted samples pass the initial checks). Then D's collection, pairs and
+recipe are repeated with this hint in place of ours. The comparisons were
+fixed beforehand. The primary one is the found-design writer against the
+original writer, on programs that pass.
+
+The first three answers named undo and were rejected. The fourth asks for
+"a consistent state before and after any operation" so that operations can
+be "rolled back", but its example is an ordinary in-place class, with
+public attributes and no copy or record of operations. It passed the gate
+(11 of 24 hinted dev samples pass).
+
+The hint changed nothing that the editor rewards. In the train collection,
+none of the 116 passing programs is a copy design (D's collection: 33 of
+79). Hinted samples pass less often than plain ones (36% against 72%) and
+edit no better (against the task's mean, −0.03 to +0.00). So the 97 pairs
+(D: 83) hold no design difference to learn.
+
+D's recipe on those pairs, with seeds 42, 43 and 44:
+
+| Found-design writer, three seeds | Programs that pass | Per writer sample |
+|---|---|---|
+| − original writer (primary) | +0.01 (−0.07 to +0.10) | −0.00 (−0.05 to +0.05) |
+| − D, same seeds | −0.36 (−0.54 to −0.20) | −0.13 (−0.30 to +0.02) |
+| − prompted writer | −0.54 (−0.77 to −0.30) | +0.03 (−0.04 to +0.10) |
+
+Each seed alone is level with the original writer (+0.03, +0.07, +0.00,
+every interval including 0). None of their 189 passing eval programs is a
+copy design, and they pass the initial checks less often than the original
+writer (45% to 47% against 64% to 66%).
+
+The mechanism of §7.8 accounts for this, checked after the results. The
+found-design writers nest as often as the original writer (56% of trials,
+the same), and almost never write programs that are not nested and keep
+private state (5%, against 0%). Undo works in 8 of the 270 trials that
+reach it. Over the 17 writers of §7.8, the share of such programs predicts
+a writer's mean score along a line (correlation 0.86). That line predicts
+0.38, 0.36 and 0.36 for the three seeds, and they score 0.40, 0.43 and
+0.37.
+
+So the pipeline did not find the design by itself. When it could not name
+undo, the editor's model wrote a rule that points the right way and an
+example that does not follow it. The person's choice of example in §7.1
+therefore does real work: the method learns from a design difference put
+into the samples, and here it did not create one. §7.8 names a target that
+could be stated without undo (each public method doing its own work), but
+it took probes on eval programs to find it.
+
 ## 8. Discussion
 
 **What the results say.** On the original testbed, preferences from
@@ -1185,7 +1247,9 @@ clear against the planned 16-sample control, borderline against one with
 twice the samples, and not confirmed with the second editor. So training on the editing outcomes of the writer's own
 programs probably adds something the example alone does not: the
 example's design benefit without most of its failing samples. It does not
-find a design better than the one we wrote.
+find a design better than the one we wrote. Nor does it find one by
+itself: with an example written by the editor's own model, the samples hold
+no copy designs and the trained writer gains nothing (§7.9).
 
 **What the editor responds to.** §7.8 makes the preference concrete. The
 editor adds undo in one way: it saves the whole state in each method that
@@ -1247,7 +1311,9 @@ above 0.3.
   differ from that of a real design signal.
 - **The history-suite result rests on:**
   - 8 to 10 eval tasks with one trial per sequence;
-  - training data sampled with a worked example;
+  - training data sampled with a worked example that a person wrote. With
+    an example written by the editor's model instead, there was no gain
+    (§7.9);
   - one train collection for the first round's three seeds. Two fresh
     collections give about half its gain (+0.12 and +0.16) and nothing per
     sample, with one seed each, and all three together give +0.17 with
@@ -1314,7 +1380,11 @@ rewards. Undo works when each public method does its own work, and fails
 when a composite calls the class's other state-changing methods: inlining
 those calls takes undo from 0 to 10 of 26 programs. Our writer's
 copy-labelled programs are mostly built the second way, which is why they
-edit worse than its in-place programs.
+edit worse than its in-place programs. When the editor's own model writes
+the worked example instead of us, the example carries no such design and
+the trained writer gains nothing over the original (+0.01 on programs that
+pass, over three seeds). The gains depend on a person choosing the design
+that the training samples are drawn with.
 
 ## Reproducibility and artifacts
 
@@ -1329,7 +1399,9 @@ edit worse than its in-place programs.
   for §7.4, `hist2_second_editor.md` for §7.6, `hist2_fresh.md` and
   `partial_credit.md` (the cluster run) for §7.7, `undo_mechanism.md` for
   §7.8, with `scripts/nesting_probe.py`, `scripts/undo_designs.py` and the
-  probes' variants, trials and edited programs); figures in
+  probes' variants, trials and edited programs; `hist2_reflect.md` for
+  §7.9, with `scripts/reflect_example.py`, `scripts/reflect_mechanism.py`
+  and `results/reflect/`); figures in
   `harness/results/figures/` (`scripts/report_figures.py`, and
   `scripts/new_approach_figures.py` for the history-suite and partial-credit
   figures).

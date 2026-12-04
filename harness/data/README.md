@@ -260,6 +260,7 @@ samples.
 | `hist2_r2.jsonl` | 171 | the second round's pairs: D seed 42's own plain-prompt samples on the train tasks, every unequal pair |
 | `hist2_dpo_f16.jsonl`, `hist2_dpo_f32.jsonl` | 109, 127 | the same rule on the two fresh draws of the first round's collection (samples 16 to 31 and 32 to 47) |
 | `hist2_corr.jsonl`, `hist2_corr_f16.jsonl`, `hist2_corr_f32.jsonl` | 32, 40, 48 | correctness pairs (`scripts/correctness_pairs.py`): a passing program over a failing one of the same task, 4 per task, from the three collections |
+| `hist2_dpo_reflect.jsonl` | 97 | the found-design writer's pairs (`results/hist2_reflect.md`): D's rule on `configs/rtx5070_hist_train_reflect.yaml`, whose hinted samples were drawn with an example written by the editor's model (`results/reflect/hint.md`); added 2026-12-03 |
 | `hist2_sft.jsonl` | 83 | the correctness-only control's training programs: the first 8 passing programs per task of the first round's train collection, in sample order (both designs, plain prompt), for fine-tuning without the editing outcomes |
 
 The three-collection writers trained on `hist2_dpo.jsonl`,

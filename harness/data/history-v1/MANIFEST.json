@@ -80,6 +80,16 @@
       "git_commit": "5299269eb3d950523588d3ccf072be6401a0e49e",
       "git_dirty": true,
       "created": "2026-12-03T04:30:07Z"
+    },
+    {
+      "name": "hist2_dpo_reflect.jsonl",
+      "sha256": "cc5ec79aa962e4eb44810146658f18f9788dd93882eef7a288f81dd78f1f4763",
+      "bytes": 1454471,
+      "rows": 97,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_dpo_reflect.jsonl",
+      "git_commit": "69b4f7af0d0cc5f671ee563ade39cef973e57744",
+      "git_dirty": true,
+      "created": "2026-12-04T01:41:54Z"
     }
   ]
 }

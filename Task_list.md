@@ -178,6 +178,10 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   controlled edits of programs (rename, private state, inlining) show it,
   inlining taking undo from 0 to 10 of 26 programs.
   `harness/results/undo_mechanism.md`.
+- [x] **A design the pipeline finds itself** — The editor's model writes
+  the worked example instead of us; D's collection and recipe repeated
+  with it, three seeds. No gain over the original writer (+0.01): the
+  example it wrote has no usable design. `harness/results/hist2_reflect.md`.
 - [x] **Plots** — `scripts/report_figures.py` draws the five methods, the
   variance split, the label-noise control and the held-out editing pairs
   into `harness/results/figures/` (PNG and SVG).

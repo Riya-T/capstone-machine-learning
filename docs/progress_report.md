@@ -1918,6 +1918,59 @@ programs that pass goes with it.
   dev programs are in-place programs. The train collection started at
   20:18 and was paused at 20:21 for the two probes below. It resumes from
   the store after them, unchanged (`/home/pc/run_reflect_main.sh`).
+- **Collection, training and dev samples (2026-12-03).** The collection
+  resumed at 00:03 and finished at 03:43. None of its 116 passing programs
+  is a copy design (D's collection: 33 of 79). The hinted samples pass less
+  often than the plain ones (70 of 192, 36%, against 46 of 64, 72%) and edit
+  no better (mean score 0.32 to 0.37 per hinted slot against 0.38; against
+  the task's mean −0.03 to +0.00; `/home/pc/reflect_hint_summary.md`).
+  97 pairs by D's rule (D: 83). Seed 42 trained in 28 minutes (last-step
+  reward accuracy 0.67). Its dev samples: 21 of 64 pass the initial checks
+  (base writer 30, D 20 on the same dev samples), and all 21 are in-place
+  programs (D: 10 of 20 copy designs). So the found hint changed neither the
+  design nor the edit scores of the collection. The eval tests whether
+  pairs without that difference still teach the writer something.
+- **Seed 42 (2026-12-03, 08:43).**
+  1. Found design − base, programs that pass: +0.03 (−0.08 to +0.13), 9
+     tasks. Zero is inside, so the method did not work without a person
+     choosing the design.
+  2. Per writer sample: +0.01 (−0.06 to +0.08).
+  3. Found design − D seed 42, programs that pass: −0.22 (−0.36 to −0.05);
+     per writer sample −0.05 (−0.20 to +0.11).
+  4. Found design − prompted, per writer sample: +0.04 (−0.05 to +0.13)
+     (programs that pass: −0.54, −0.74 to −0.32).
+
+  It passes the initial checks less often than the base writer (47%
+  against 64%, −17 points, −33 to −3). None of its 65 passing eval
+  programs is a copy design (D seed 42: 29 of 60). Seeds 43 and 44 follow
+  (about 18:00).
+- **Seed 43 (13:07).** Against the base writer on programs that pass +0.07
+  (−0.06 to +0.21); against D seed 43 −0.36 (−0.62 to −0.10); pass rate 47%
+  (base 64%). Seeds 42 and 43 pooled: 1. +0.05 (−0.06 to +0.16); 2. +0.01
+  (−0.05 to +0.09); 3. −0.29 (−0.47 to −0.08), per sample −0.11 (−0.29 to
+  +0.06); 4. +0.05 (−0.04 to +0.14) per sample.
+- **Seed 44 and the result (17:37).** Seed 44: +0.00 (−0.06 to +0.08)
+  against the base writer, −0.48 (−0.73 to −0.25) against D seed 44, pass
+  rate 45% (base 66%). Over the three seeds:
+  1. Found design − base, programs that pass: **+0.01 (−0.07 to +0.10)**,
+     8 tasks. Zero is inside: the method did not work without a person
+     choosing the design.
+  2. Per writer sample: −0.00 (−0.05 to +0.05).
+  3. Found design − D: −0.36 (−0.54 to −0.20); per sample −0.13 (−0.30 to
+     +0.02).
+  4. Found design − prompted, per sample: +0.03 (−0.04 to +0.10).
+
+  None of the 189 passing eval programs of the three seeds is a copy
+  design.
+- **Why (post hoc, `scripts/reflect_mechanism.py`).** Their programs are
+  built like the base writer's: 56% of trials on nested programs (base
+  56%), 5% on not-nested private ones (base 0%); undo works in 8 of 270
+  trials that reach it. The line through the 17 earlier writers' share of
+  not-nested private programs and mean score predicts 0.38, 0.36 and 0.36;
+  they score 0.40, 0.43 and 0.37 (correlation over 20 writers 0.87). So
+  the §"Why the trained writer's copy programs edit worse" mechanism also
+  accounts for writers it was not fitted on. Write-up:
+  `harness/results/hist2_reflect.md`.
 
 ### Why the trained writer's copy programs edit worse (2026-12-02, probe planned before the run)
 
@@ -2474,6 +2527,16 @@ programs that pass goes with it.
     state-changing code, which works only when each public method does its
     own work. This is why the trained writer's "copy" programs edit worse:
     74% of them are built this way, against 32% of its in-place ones.
+41. **The pipeline does not find the design by itself.** With a worked
+    example written by the editor's own model instead of us (it could not
+    name undo), the train samples hold no copy designs (0 of 116), and D's
+    recipe on their 97 pairs gives nothing over the base writer: +0.01
+    (−0.07 to +0.10) on programs that pass over three seeds, in the test
+    fixed beforehand, and −0.36 below D. Its programs nest as often as the
+    base writer's, and the share of not-nested private programs predicts
+    its scores, as for the 17 writers before it (post hoc). The history
+    suite's gains need a person to choose the design the samples are drawn
+    with.
 
 - **Testbed (the main question):** the diagnostics say the current tasks
   cannot show an effect, because the editor's randomness swamps the
@@ -2517,6 +2580,7 @@ programs that pass goes with it.
 | Figures | `harness/results/figures/` (PNG and SVG), made by `scripts/report_figures.py` from the store and the saved implicit-reward files: the five methods, the variance split, the label-noise control, the held-out editing pairs |
 | Every preference pair | `harness/data/`: `train-v1` (the training pairs of dpo3 and the baselines), `pairs-karin-v1` (every collection's pairs, one file per config), `label-noise-v1` (the label-noise control), `editing-all-v1` (every editing pair), `history-v1` (every history-suite training file); see `harness/data/README.md` |
 | Why some programs take undo and others don't | `harness/results/undo_mechanism.md`; `scripts/nesting_probe.py` (observational split; nesting, privacy and inline probes) and `scripts/undo_designs.py` (the editor's undo designs); variants, trials and edited programs in `harness/results/nesting_probe/`, `privacy_probe/` and `inline_probe/` |
+| A design the pipeline finds itself | `harness/results/hist2_reflect.md`; `scripts/reflect_example.py` (the hint and dev gate), `scripts/reflect_mechanism.py`; prompt, answers, hint and per-seed reports in `harness/results/reflect/`; pairs `harness/data/history-v1/hist2_dpo_reflect.jsonl` |
 | Task documentation and every task fix | `harness/tasks/FAMILIES.md` |
 | Decisions that differ from the proposal | README, "Changes from the proposal" |
 | Training, export and baselines | README, "DPO training", "Serving the trained writer", "Static-ranking baseline", "Correctness-only baseline" |
