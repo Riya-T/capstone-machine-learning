@@ -18,6 +18,8 @@ REQUIRED = {"comparison.json", "summary.csv", "trajectories.csv", "report.md"}
 
 
 def _regular(path):
+    """Bytes of a report file, refusing anything that is missing, not a regular
+    file, a symlink or a Windows reparse point."""
     if path.is_symlink() or not path.is_file():
         raise EvaluationError(f"Missing, non-file or linked report artifact: {path.name}")
     # Includes Windows reparse points that are not exposed as ordinary symlinks.
@@ -80,6 +82,10 @@ def verify_report(directory: Path, *, recompute: bool = True) -> dict:
 
 
 def _analysis_matches(saved):
+    """Recompute the comparison from its embedded source datasets and saved
+    bootstrap options, and raise EvaluationError at the first saved section
+    that differs (or if the saved analysis is malformed). Fields added in later
+    report versions are compared only when present."""
     try:
         options = saved["bootstrap"]
         expected = compare(

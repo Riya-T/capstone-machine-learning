@@ -63,6 +63,7 @@ class SequenceLengths:
     eval: int
 
     def __post_init__(self) -> None:
+        """Require a positive sequence length for every split."""
         for split in ("train", "dev", "eval"):
             _require_positive(getattr(self, split), split)
 
@@ -91,6 +92,8 @@ class TasksConfig:
     max_programs: int | None = None
 
     def __post_init__(self) -> None:
+        """Reject duplicate task ids and change kinds, eval-only kinds that are
+        not change kinds, and non-positive counts or limits."""
         # Whether each listed task exists is checked by the registry.
         if len(set(self.include)) != len(self.include):
             raise ConfigError("include: contains duplicate task ids")
@@ -126,6 +129,8 @@ class BackendConfig:
     fixtures: InputPath | None = None
 
     def __post_init__(self) -> None:
+        """Check the fields each backend kind needs (base_url for openai_compat,
+        fixtures for mock) and the ranges of the generation and retry settings."""
         if self.kind == "openai_compat":
             if not self.base_url:
                 raise ConfigError("base_url: required when kind is openai_compat")
@@ -180,6 +185,7 @@ class WriterConfig:
     first_sample: int = 0
 
     def __post_init__(self) -> None:
+        """Check the sample counts and that at most one pruning mode is set."""
         _require_positive(self.samples_per_task, "samples_per_task")
         if self.first_sample < 0:
             raise ConfigError("first_sample: must be >= 0")
@@ -196,6 +202,7 @@ class EditorBudget:
     wall_time_s: float
 
     def __post_init__(self) -> None:
+        """Require every budget limit to be positive."""
         _require_positive(self.max_turns, "max_turns")
         _require_positive(self.max_total_tokens, "max_total_tokens")
         _require_positive(self.wall_time_s, "wall_time_s")
@@ -263,6 +270,7 @@ class EditorConfig:
     check_every_reply: bool = False
 
     def __post_init__(self) -> None:
+        """Check the rep count, history length and prompt / output size limits."""
         _require_positive(self.reps, "reps")
         if self.history_turns < 0:
             raise ConfigError(f"history_turns: must be >= 0, got {self.history_turns}")
@@ -289,6 +297,7 @@ class SandboxConfig:
     build_context: InputPath | None = None
 
     def __post_init__(self) -> None:
+        """Require the timeout and every resource limit to be positive."""
         _require_positive(self.timeout_s, "timeout_s")
         _require_positive(self.cpus, "cpus")
         _require_positive(self.pids_limit, "pids_limit")
@@ -307,6 +316,7 @@ class TiebreakConfig:
     existing_weight: float = 2.0
 
     def __post_init__(self) -> None:
+        """Require a positive gap and existing-test weight."""
         _require_positive(self.min_gap, "tiebreak.min_gap")
         _require_positive(self.existing_weight, "tiebreak.existing_weight")
 
@@ -319,6 +329,7 @@ class PartialCreditConfig:
     existing_weight: float = 2.0
 
     def __post_init__(self) -> None:
+        """Require a positive gap and existing-test weight."""
         _require_positive(self.min_gap, "partial_credit.min_gap")
         _require_positive(self.existing_weight, "partial_credit.existing_weight")
 
@@ -345,6 +356,8 @@ class ScorerConfig:
     partial_credit: PartialCreditConfig | None = None
 
     def __post_init__(self) -> None:
+        """Check the step gap and optional caps are positive and any listed reps
+        are non-negative indices."""
         _require_positive(self.min_step_gap, "min_step_gap")
         if self.per_task_cap is not None:
             _require_positive(self.per_task_cap, "per_task_cap")
@@ -373,6 +386,8 @@ class ExecutionConfig:
     apptainer_image: OutputPath | None = None
 
     def __post_init__(self) -> None:
+        """Check the worker count and that apptainer_image is set exactly when
+        the sandbox runtime is apptainer."""
         _require_positive(self.sandbox_workers, "sandbox_workers")
         if self.sandbox_runtime == "apptainer" and self.apptainer_image is None:
             raise ConfigError("apptainer_image: required when sandbox_runtime is apptainer")
@@ -400,6 +415,7 @@ class ExperimentConfig:
     base_dir: Path = field(default=Path("."), metadata=_INTERNAL)
 
     def __post_init__(self) -> None:
+        """Reject a config written for a different schema version."""
         if self.schema_version != SCHEMA_VERSION:
             raise ConfigError(
                 f"schema_version: expected {SCHEMA_VERSION}, got {self.schema_version}"
@@ -421,6 +437,7 @@ class ExperimentConfig:
 
 
 def _require_positive(value: float, where: str) -> None:
+    """Raise ConfigError naming `where` unless `value` is greater than zero."""
     if value <= 0:
         raise ConfigError(f"{where}: must be > 0, got {value}")
 
@@ -571,6 +588,8 @@ def _convert(value: Any, tp: Any, where: str, base_dir: Path) -> Any:
 
 
 def _convert_path(value: Any, kind: PathKind, where: str, base_dir: Path) -> Path:
+    """Resolve a path string against `base_dir`; an INPUT path must exist.
+    Raises ConfigError for a non-string or empty value or a missing input."""
     if not isinstance(value, str) or not value:
         raise ConfigError(f"{where}: expected a path string, got {value!r}")
     path = (base_dir / value).resolve()  # absolute values pass through unchanged
@@ -580,6 +599,7 @@ def _convert_path(value: Any, kind: PathKind, where: str, base_dir: Path) -> Pat
 
 
 def _join(where: str, key: str) -> str:
+    """Dotted key path for error messages: `editor` + `reps` -> `editor.reps`."""
     return f"{where}.{key}" if where else key
 
 

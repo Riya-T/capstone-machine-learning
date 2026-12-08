@@ -18,6 +18,8 @@ writer is the zero line in both groups.
   results/hist2_maintain_nexus.md (20,000 resamples).
 
 The numbers are copied from those documents, so the script reads no store.
+The layout is that of scripts/slide_all_methods.py; each row's value label
+also gives the writer's own pass rate.
 
 Writes harness/results/figures/slide_all_methods_pass.png and .svg.
 
@@ -38,17 +40,23 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 # (group title, rows); row = label, pass rate %, estimate, low, high (points), highlighted
 GROUPS = [
-    ("Original tasks · untrained 58%", [
-        ("Ours: DPO on editor feedback", 64, 6, 2, 12, True),
-        ("Correctness-only", 66, 8, 1, 15, False),
-        ("Maintainability prompt", 60, 2, -3, 8, False),
-        ("Static ranking (Radon)", 50, -8, -18, 1, False),
-    ]),
-    ("History suite · untrained 64%", [
-        ("Ours: DPO + NLL on editor feedback", 42, -22, -44, 1, True),
-        ("Correctness-only", 53, -11, -21, -1, False),
-        ("Maintainability prompt", 58, -6, -16, 4, False),
-    ]),
+    (
+        "Original tasks · untrained 58%",
+        [
+            ("Ours: DPO on editor feedback", 64, 6, 2, 12, True),
+            ("Correctness-only", 66, 8, 1, 15, False),
+            ("Maintainability prompt", 60, 2, -3, 8, False),
+            ("Static ranking (Radon)", 50, -8, -18, 1, False),
+        ],
+    ),
+    (
+        "History suite · untrained 64%",
+        [
+            ("Ours: DPO + NLL on editor feedback", 42, -22, -44, 1, True),
+            ("Correctness-only", 53, -11, -21, -1, False),
+            ("Maintainability prompt", 58, -6, -16, 4, False),
+        ],
+    ),
 ]
 
 TEXT = "#191919"
@@ -66,31 +74,62 @@ def fmt(x: float) -> str:
 
 
 def draw(out: Path) -> None:
-    """Draw initial base-task pass-rate differences against the baseline."""
+    """Draw initial base-task pass-rate differences against the baseline.
+
+    `out` is the output path without an extension; the figure is saved as
+    out.png and out.svg (creating the folder) and left open.
+    """
     plt.rcParams["font.family"] = "DejaVu Sans"
     fig, ax = plt.subplots(figsize=(12, 6.4), dpi=200)
     fig.subplots_adjust(left=0.37, right=0.92, top=0.85, bottom=0.14)
 
+    # Rows go downward from y = 0: each group's heading, then its rows.
+    # Headings and row labels sit left of the axes (x in axes fraction via
+    # the y-axis transform), so the y-axis itself has no ticks.
     y = 0.0
     for g, (title, rows) in enumerate(GROUPS):
         if g:
             y -= 0.6  # gap between groups
-        ax.text(-0.03, y, title, va="center", ha="right", fontsize=15,
-                fontweight="bold", color=TEXT_2, transform=ax.get_yaxis_transform())
+        ax.text(
+            -0.03,
+            y,
+            title,
+            va="center",
+            ha="right",
+            fontsize=15,
+            fontweight="bold",
+            color=TEXT_2,
+            transform=ax.get_yaxis_transform(),
+        )
         y -= 1
         for label, rate, est, lo, hi, ours in rows:
+            # The interval line, the estimate's dot, and "rate%  (difference)".
             color = OURS if ours else OTHER
             ax.plot([lo, hi], [y, y], color=color, lw=3, solid_capstyle="round", zorder=2)
-            ax.scatter([est], [y], s=150, color=color, edgecolor="white",
-                       linewidth=2, zorder=3)
-            ax.text(hi + 1.5, y, f"{rate}%  ({fmt(est)})", va="center", ha="left",
-                    fontsize=12, color=TEXT_2)
-            ax.text(-0.03, y, label, va="center", ha="right", fontsize=14,
-                    color=TEXT, fontweight="bold" if ours else "normal",
-                    transform=ax.get_yaxis_transform())
+            ax.scatter([est], [y], s=150, color=color, edgecolor="white", linewidth=2, zorder=3)
+            ax.text(
+                hi + 1.5,
+                y,
+                f"{rate}%  ({fmt(est)})",
+                va="center",
+                ha="left",
+                fontsize=12,
+                color=TEXT_2,
+            )
+            ax.text(
+                -0.03,
+                y,
+                label,
+                va="center",
+                ha="right",
+                fontsize=14,
+                color=TEXT,
+                fontweight="bold" if ours else "normal",
+                transform=ax.get_yaxis_transform(),
+            )
             y -= 1
 
-    ax.axvline(0, color="#4d4d4d", lw=1.5, zorder=1)
+    ax.axvline(0, color="#4d4d4d", lw=1.5, zorder=1)  # the untrained writer
     ax.set_xlim(-50, 25)
     ax.set_ylim(y + 0.4, 0.5)
     ax.set_yticks([])
@@ -104,12 +143,23 @@ def draw(out: Path) -> None:
     ax.spines["bottom"].set_color(GRID)
     ax.tick_params(axis="x", length=0, pad=8)
 
-    ax.set_xlabel("Programs passing base task tests vs. untrained writer, points",
-                  fontsize=13, color=TEXT, labelpad=12)
-    fig.text(0.04, 0.92, "Passing the Base Task Tests vs. Baselines",
-             fontsize=22, fontweight="bold", color=TEXT)
+    ax.set_xlabel(
+        "Programs passing base task tests vs. untrained writer, points",
+        fontsize=13,
+        color=TEXT,
+        labelpad=12,
+    )
+    fig.text(
+        0.04,
+        0.92,
+        "Passing the Base Task Tests vs. Baselines",
+        fontsize=22,
+        fontweight="bold",
+        color=TEXT,
+    )
 
     out.parent.mkdir(parents=True, exist_ok=True)
+    # with_suffix adds the extension to the bare output name.
     for ext in ("png", "svg"):
         fig.savefig(out.with_suffix(f".{ext}"), facecolor="white")
     print(f"wrote {out}.png and {out}.svg")
@@ -118,10 +168,15 @@ def draw(out: Path) -> None:
 def main() -> None:
     """Parse an output path and render the base-task pass-rate slide."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", type=Path,
-                        default=Path(__file__).resolve().parents[1]
-                        / "results" / "figures" / "slide_all_methods_pass",
-                        help="output path without extension")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=Path(__file__).resolve().parents[1]
+        / "results"
+        / "figures"
+        / "slide_all_methods_pass",
+        help="output path without extension",
+    )
     draw(parser.parse_args().out)
 
 

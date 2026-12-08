@@ -32,6 +32,9 @@ def figure_data(result, source_hash):
 
 
 def _rate_points(ax, names, metrics, *, difference=False):
+    """Draw one row per name on `ax`: the estimate as a dot with its interval,
+    or "unavailable". With `difference`, plot differences from the reference
+    in percentage points on a -1..1 axis instead of rates on 0..1."""
     from matplotlib.ticker import FuncFormatter, PercentFormatter
 
     for position, values in enumerate(metrics):

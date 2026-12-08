@@ -1,0 +1,13 @@
+# The counterfactual labels' editor config (rtx5070_hist_train_hints2.yaml,
+# D's train editor) with the second editor, Phi-4, and its reply settings as
+# in rtx5070_hist2_eval_phi4.yaml. Only for scripts/editor_counterfactual.py
+# (docs/progress_report.md, "Second editor on the commit point"); the seed
+# and sequences stay the 14B's.
+extends: rtx5070_hist_train_hints2.yaml
+name: rtx5070-hist-train-hints2-phi4
+editor:
+  strip_leading_whitespace: true
+  label_single_block: true
+  check_every_reply: true
+  backend:
+    model: phi4-14b-ctx8k

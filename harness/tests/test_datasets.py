@@ -243,8 +243,11 @@ def test_pair_validation_rejects_mixed_settings_and_tampered_source_settings(tmp
         ([_merge_pair("t"), _merge_pair("t")], 8, "duplicate pair"),
         ([_merge_pair("t"), _merge_pair("t", "rejected", "chosen")], 8, "conflicting pair"),
         ([_merge_pair("t", "a", "b"), _merge_pair("t", "c", "d")], 1, "above the per-task cap"),
-        ([_merge_pair("t", version="v1"), _merge_pair("t", "c", "d", version="v2")],
-         8, "task/prompt version"),
+        (
+            [_merge_pair("t", version="v1"), _merge_pair("t", "c", "d", version="v2")],
+            8,
+            "task/prompt version",
+        ),
     ],
 )
 def test_pair_validation_rejects_duplicate_conflicting_overcap_and_versioned_rows(
@@ -262,9 +265,7 @@ def test_legacy_rows_require_a_config_mapping(tmp_path):
 
     cfg = ROOT / "configs" / "rtx5070_train.yaml"
     out = tmp_path / "combined.jsonl"
-    summary = ds.main([
-        "merge", "--out", str(out), "--legacy-config", str(cfg), str(legacy)
-    ])
+    summary = ds.main(["merge", "--out", str(out), "--legacy-config", str(cfg), str(legacy)])
     assert summary == 0
     assert json.loads(out.read_text().splitlines()[0])["task_id"] == "t"
 

@@ -2711,6 +2711,241 @@ programs that pass goes with it.
 - **Order.** After the name control, before seeds 43 and 44. The order
   changes no comparison.
 
+### Name control (2026-12-08)
+
+- **The comparisons fixed before the run** (the 80 programs with all five
+  versions edited on both sequences, 15 train tasks; labels took 4 of the
+  8 hours):
+
+  | Version | Mean changes before the first failure | Undo works, when reached |
+  |---|---:|---:|
+  | Copy-on-write | 0.66 | 25 of 155 (16%) |
+  | Commit point, `_commit` | 1.38 | 121 of 156 (78%) |
+  | Commit point, `_set_state` | 1.31 | 110 of 153 (72%) |
+
+  - N1. Setter − commit (primary): **−0.07 (−0.18 to +0.03)**; 14
+    programs better as the setter, 21 as the commit version, 45 ties;
+    sign test p = 0.31.
+  - N2. Setter − copy: **+0.64 (+0.41 to +0.87)**; 55 to 7, 18 ties;
+    p < 0.0001.
+
+  Where the editor saves the state, per public method that works on a
+  copy: setter versions 6% before a check that can raise, 84% after the
+  checks and before the store, 10% after the store, 0% no save (1,914
+  methods in 354 answers; commit 7%, 91%, 2%, 0%; copy 63%, 20%, 17%, 1%).
+- **What it means.** N2's interval is above 0 and N1's includes 0, so by
+  the reading fixed beforehand the structure does the work and the name
+  does not. The setter keeps 0.64 / 0.72 = 89% of the commit point's gain
+  over copy-on-write. The editor puts its save in the right place for a
+  method called `_set_state` almost as often as for one called `_commit`;
+  the small difference that is there (10% of saves after the store against
+  2%) is where the word "commit" may still help a little, within the
+  interval of N1.
+
+### Hint distillation: training (2026-12-08)
+
+- **Data.** With the commit hint, 255 of the base writer's 256 train-task
+  samples have a commit point, and 40 pass the initial checks (16%), all
+  commit-point designs: 0 of 16 on study_groups, bus_routes,
+  seating_chart, folder_tree and tool_crib; 8 on aquarium_tanks and
+  quiz_rounds. So the writer has 40 programs from 11 tasks (the plan's
+  minimum was 20).
+- **Training.** 15 steps (3 epochs), final loss 0.12, 387 s. Exported
+  and in eval since 07:23.
+
+### Distilled writer on its own prompts (2026-12-08, planned after 6 of its eval samples)
+
+- **Why.** If the distilled writer writes no commit points on the eval
+  tasks, it may have learned the design only for the prompts of its 40
+  programs, or not at all. The check that told these apart for the
+  commit-pair writer (1 of 128 on its own prompts) is repeated. Planned
+  after seeing its first 6 eval samples (coin_vaults; none with a commit
+  point), before any other result.
+- **Samples.** The distilled writer with the plain prompt on the 16 train
+  tasks (8 per task; its programs come from 11 of them) and the 4 dev
+  tasks (16 per task), up to the initial checks
+  (`configs/rtx5070_hist2_train_hist2_distill.yaml`,
+  `rtx5070_hist2_dev_hist2_distill.yaml`).
+- **Reported:** samples with a commit point and passing programs by
+  design (`commit_counterfactual.py designs`), beside the commit-pair
+  writer's train check. If it writes commit points on its train prompts
+  but not on new ones, it learned the design for the prompts it saw; if
+  on neither, 40 programs did not teach it.
+- **Order.** After the distilled writer's eval and comparisons and the
+  chosen-program SFT writer's seed 42 (added later, "SFT on the editor's
+  chosen programs"), before the helper hint and the second editor.
+
+### Commit hint with helpers (2026-12-08, planned before the run)
+
+- **Why.** The commit hint's cost is correctness: no program passes on 5
+  of the 10 eval tasks, and on the train tasks (hint distillation's
+  samples) 40 of 256 pass, none on 5 of 16. There too the failing
+  programs fail the composite that moves everything out of one container
+  (seal_hold, clear_bed, decommission_rack, merge_teams, ...). Written by
+  hand on the copy, it goes wrong in simple ways: in 2 of the 3
+  wine_cellar programs read, the move overwrites the target's counts
+  instead of adding to them. Without the hint the writer reuses its own
+  public methods there, which is the design that defeats undo (§7.8).
+  Private helpers that take the copy and change it would let a composite
+  reuse code with one commit.
+- **Where the idea came from.** The post hoc reading of the commit hint's
+  eval failures (test names only, `harness/results/commit_point_eval.md`);
+  the cause was read and the hint written on train tasks only.
+- **Hint** (`configs/rtx5070_hist2_eval_hinted_commit2.yaml`): the commit
+  hint's example and specification, restructured so that each check and
+  change is a private helper on the copy (`_check`, `_put`, `_take_all`)
+  and `put` and `move_all` are built from them on one copy, then
+  `self._commit(new)`; one sentence added to say so. The commit design
+  check counts the example as a commit point. Base writer, no training.
+- **Gate (train tasks, no editor).** The base writer with this hint on the
+  16 train tasks, 16 samples each, up to the initial checks
+  (`rtx5070_hist2_train_hinted_commit2.yaml`). It goes to the eval tasks
+  only if more samples pass than with the first commit hint (40 of 256)
+  and at least 90% of all samples have a commit point.
+- **Eval.** As the commit hint: 10 eval tasks, 16 samples, at most 8
+  programs per task edited by the 14B editor, the 4 eval tasks' files from
+  before c066f99.
+- **Comparisons, fixed now** (`hist2_seed_pool.py`, paired task
+  bootstrap):
+  - V1. Helper hint − commit hint, per writer sample (a sample that fails
+    the initial checks counts 0). (primary: the aim is correctness)
+  - V2. Helper hint − commit hint, on programs that pass.
+  - V3. Helper hint − copy hint, both ways.
+  - V4. Helper hint − base writer, both ways.
+
+  Reported alongside: passing samples per task, designs and samples with
+  a commit point, undo when reached. If V1 is above 0, helpers remove part
+  of the correctness cost. If V2 is below 0, they cost some of what the
+  commit point gives the editor.
+- **Order.** After the distilled writer's check, before the second
+  editor. If the gate fails, the gate's numbers are reported and the eval
+  is skipped.
+
+### Second editor on the commit point (2026-12-08, planned before the run)
+
+- **Why.** Every counterfactual label comes from one editor,
+  Qwen2.5-Coder-14B, of the writer's own model family. If the commit point
+  helps because of something about how Qwen models edit, it is a fact about
+  one editor, not about the code. Phi-4 (14B, Microsoft) passed the
+  usability check of "Second editor" (first change 33% on the dev tasks,
+  against the 14B's 46%) and edited every history-suite writer there.
+- **A. The commit hint on the eval tasks.** The commit hint's stored eval
+  samples, edited by Phi-4 with its reply settings
+  (`configs/rtx5070_hist2_eval_hinted_commit_phi4.yaml`), and the 4 eval
+  tasks' files from before c066f99 as for every history-suite eval. The
+  copy hint and the base writer were already edited by Phi-4.
+  - P1. Commit hint − copy hint, both edited by Phi-4. (primary of A)
+  - P2. Commit hint − base writer, edited by Phi-4.
+
+  `hist2_seed_pool.py`, on programs that pass and per writer sample; undo
+  when reached (`reflect_mechanism.py`).
+- **B. The same train programs.** The original, copy and commit versions
+  of the 80 programs with all four versions labelled by the 14B, edited by
+  Phi-4 on the same sequences with the same seeds
+  (`scripts/editor_counterfactual.py`, `configs/rtx5070_hist_train_hints2_phi4.yaml`,
+  its own label store). Each program gets all three versions before the
+  next; up to 14 hours.
+  - Q1. Commit − copy. (primary of B)
+  - Q2. Copy − original.
+  - Q3. Commit − original.
+
+  Mean changes before the first failure per program, bootstrap over tasks,
+  exact sign test, as L3 and L4; undo when reached per version; the save
+  table for Phi-4's answers.
+
+  If Q1's interval is above 0, the commit point helps an editor of another
+  family too, and the effect belongs to the code. If it includes 0 while
+  the 14B's L3 on the same programs is above 0, the effect is specific to
+  the 14B editor, at least in its size. P1 says the same for the writer's
+  own programs on new tasks.
+- **Order.** After hint distillation, the distilled writer's check and
+  the helper hint, before the seed-43 writers.
+
+### Commit-pair writer seeds 43 and 44 (2026-12-08, planned before the run)
+
+- **Why.** K1 at seed 42 (+0.20, +0.02 to +0.40) is the only gain of a
+  writer trained on rewritten programs, and the gains of D and the second
+  round moved by seed. One seed does not show it.
+- **Training.** The same 69 pairs and recipe (`hist2_commit.jsonl`, D's
+  recipe), seeds 43 and 44; each exported and evaluated as seed 42.
+- **Comparisons, fixed now** (`hist2_seed_pool.py` over the seeds done,
+  paired task bootstrap): K1 three seeds − base (primary), K2 − D (same
+  seeds), K3 − copy-pair writer (same seeds); and the designs of every
+  seed's samples (commit points in all samples).
+- **Order.** In each seed's round, after that seed's copy-pair writer.
+
+### SFT on the editor's chosen programs (2026-12-08, planned before the run)
+
+- **Why.** D's 83 pairs mostly prefer the copy design: 74 of their chosen
+  programs are copy (snapshot) programs, against 26 of the rejected ones
+  (`design_classes.classify`). The correctness-only writer (hist2_sft) saw
+  the first 8 passing programs per task, 37 of 83 of them copy programs,
+  so no writer so far was fine-tuned only on the programs the editor
+  preferred. This is the plain way to use the editor (rejection-sampling
+  or best-of-n fine-tuning), and it separates D's two terms: D's NLL term
+  is exactly this loss on these programs with these weights, so the writer
+  is D without the preference term.
+- **Data.** The chosen program of each of D's 83 pairs
+  (`runs/rtx5070_pc/dpo/hist2_dpo.jsonl`), with the pair's plain prompt
+  (`scripts/chosen_programs.py`): 83 rows, 29 distinct programs from 10
+  train tasks, the same number of rows as hist2_sft. Train tasks only;
+  nothing here looks at eval results.
+- **Training.** hist2_sft's recipe (`train_sft`, lr 3e-5, 3 epochs, seed
+  42; 4,096 tokens if a program is longer than 3,200), so it differs from
+  hist2_sft only in which programs it sees. Export and eval as the other
+  writers (`configs/rtx5070_hist2_eval_hist2_chosen_sft.yaml`, the plain
+  prompt, the 14B editor, the 4 eval tasks' files from before c066f99).
+  Seeds 43 and 44 on the same rows afterwards, as D has three seeds.
+- **Comparisons, fixed now** (`hist2_seed_pool.py`, paired task
+  bootstrap, on programs that pass and per writer sample):
+  - T1. Chosen-program SFT − correctness-only SFT (primary): the same
+    recipe and number of rows; only the editor's choice differs.
+  - T2. D − chosen-program SFT (same seeds): what the rejected programs
+    add through the preference term.
+  - T3. Chosen-program SFT − base.
+
+  Reported alongside: passing eval programs by design
+  (`design_classes.py`), pass rate, undo when reached
+  (`reflect_mechanism.py`). Reading: T1 above 0 means the editor's choice
+  helps even without pairs; T2 above 0 means the contrast with the
+  rejected program adds to that; T2 near 0 with T1 above 0 means the
+  preferences work through which programs are imitated. After all three
+  seeds, T1 and T2 are pooled over seeds (`pooled()`).
+- **Order.** Right after hint distillation's comparisons (seed 42), before
+  the distilled writer's check; seeds 43 and 44 first in their rounds.
+
+### Hint distillation: result (2026-12-08)
+
+- **Eval** (run 20261208T152347Z-72cc78, 07:23 to 11:33, the 10 eval
+  tasks with the plain prompt). The distilled writer writes a commit
+  point in **0 of its 158 samples** (the commit hint: 160 of 160); its 74
+  passing programs are all of the other designs.
+- **Comparisons fixed beforehand** (`hist2_seed_pool.py`, paired task
+  bootstrap; 9 tasks on programs that pass, 10 per writer sample):
+
+  | Comparison | On programs that pass | Per writer sample |
+  |---|---|---|
+  | S1. Distilled − base (primary) | +0.07 (−0.02 to +0.16) | −0.00 (−0.05 to +0.05) |
+  | S2. − correctness-only SFT | +0.05 (−0.04 to +0.15) | +0.01 (−0.04 to +0.08) |
+  | S3. − commit-pair writer | −0.13 (−0.37 to +0.09) | −0.11 (−0.25 to +0.01) |
+  | S4. − commit hint | −1.88 (−2.06 to −1.71; 4 tasks) | −0.37 (−0.84 to +0.05) |
+
+  Samples passing the initial checks: 51% against the base writer's 64%
+  (−12 points, −21 to −3).
+- **Mechanism** (`reflect_mechanism.py`): 17% of its trials are on
+  programs with no nesting and all state private (base 0%, commit hint
+  100%), and undo works in 5 of the 102 trials that reach it (base 0 of
+  116, commit hint 54 of 62). The share line predicts 0.44 from that
+  share; it gets 0.37.
+- **Reading, by the rule fixed beforehand.** It writes no commit points,
+  and S1's interval includes 0: the design so far only comes from the
+  prompt. Fine-tuning on 40 of the writer's own commit-point programs (15
+  steps) moved a little of the surface (private state, a few undos) and
+  cost 12 points of correctness, like the commit-pair writer's pairs of
+  rewrites. The check on its own train and dev prompts, next in the
+  queue after the chosen-program SFT writer, tells whether it learned
+  the design for the prompts it saw.
+
 ## Findings so far
 
 1. **No method changes how far the editor gets.** The five methods are
@@ -3063,6 +3298,41 @@ programs that pass goes with it.
     its scores, as for the 17 writers before it (post hoc). The history
     suite's gains need a person to choose the design the samples are drawn
     with.
+42. **The editor rewards a structure, and finding 40's properties are
+    markers of it.** The same 80 train programs rewritten by code, one
+    property at a time, and edited with the same seeds: inlining and
+    private state change nothing (+0.01, −0.06 to +0.08); copy-on-write
+    helps (+0.26, +0.11 to +0.43); storing the copy through one private
+    method, called last, gives undo in 121 of 156 trials against 2 of 142
+    (+0.98, +0.79 to +1.13; +0.72 over copy-on-write, the test fixed
+    beforehand). The editor then saves the state in the one place that
+    works (91% of methods, against 20%). Named `_set_state` instead of
+    `_commit`, the method keeps 89% of the gain (−0.07, −0.18 to +0.03):
+    the structure, not the word.
+43. **Pairs of rewrites teach the surface, not the structure.** D's recipe
+    on pairs of the same program's versions: inlined and private +0.01,
+    copy-on-write +0.04, commit point +0.20 (+0.02 to +0.40, seed 42) over
+    the base writer. The commit-pair writer writes a commit point in 1 of
+    its 128 samples on its own training prompts and in none of 160 on the
+    eval tasks; it learned `copy.deepcopy` in getters, as D did. The
+    rule-paired writer learned underscores, and its programs edit no
+    better.
+44. **A worked example carries the structure to new tasks.** Shown the
+    copy example with its store changed to `self._commit(new)`, the base
+    writer puts a commit point in all 160 eval samples; the editor adds
+    undo in 54 of 62 trials, and on 5 tasks gets 1.83 changes against the
+    copy example's 0.73 (+1.10, +0.45 to +1.70). But on the other 5 tasks
+    no sample passes: the writer gets wrong the method that moves
+    everything out of one container, when it must write it in one piece
+    on the copy.
+45. **The design does not move from the prompt into the weights.**
+    Fine-tuned on 40 of its own commit-point programs written with the
+    hint, the writer writes a commit point in none of 158 eval samples
+    without it; it gains nothing over the base writer (+0.07, −0.02 to
+    +0.16, on programs that pass; 0.00 per sample) and passes 12 points
+    less often. With finding 43, neither its own programs nor pairs of
+    rewrites taught the structure at this scale; only the worked example
+    in the prompt carries it.
 
 - **Testbed (the main question):** the diagnostics say the current tasks
   cannot show an effect, because the editor's randomness swamps the
@@ -3107,7 +3377,7 @@ programs that pass goes with it.
 | Every preference pair | `harness/data/`: `train-v1` (the training pairs of dpo3 and the baselines), `pairs-karin-v1` (every collection's pairs, one file per config), `label-noise-v1` (the label-noise control), `editing-all-v1` (every editing pair), `history-v1` (every history-suite training file); see `harness/data/README.md` |
 | Why some programs take undo and others don't | `harness/results/undo_mechanism.md`; `scripts/nesting_probe.py` (observational split; nesting, privacy and inline probes) and `scripts/undo_designs.py` (the editor's undo designs); variants, trials and edited programs in `harness/results/nesting_probe/`, `privacy_probe/` and `inline_probe/` |
 | A design the pipeline finds itself | `harness/results/hist2_reflect.md`; `scripts/reflect_example.py` (the hint and dev gate), `scripts/reflect_mechanism.py`; prompt, answers, hint and per-seed reports in `harness/results/reflect/`; pairs `harness/data/history-v1/hist2_dpo_reflect.jsonl` |
-| One program, several designs (counterfactual labels) | `scripts/counterfactual_pairs.py` (inlined and private), `scripts/copy_counterfactual.py` (copy-on-write), `scripts/commit_counterfactual.py` (one commit point; also the save table, the commit pairs and the design check `designs`); every version, manifest and trial in `harness/results/counterfactual/` (its README); figure `harness/results/figures/counterfactual_versions.png` (`scripts/counterfactual_figure.py`); `scripts/train_undo_by_hint.py`, `scripts/state_container_observe.py` (post hoc); pairs `harness/data/history-v1/hist2_cf*`, `hist2_cow*`, `hist2_commit*`; configs `rtx5070_hist2_*_hist2_cf*.yaml`, `_hist2_cow*.yaml`, `_hist2_commit.yaml`, `_hinted_commit.yaml` |
+| One program, several designs (counterfactual labels) | `scripts/counterfactual_pairs.py` (inlined and private), `scripts/copy_counterfactual.py` (copy-on-write), `scripts/commit_counterfactual.py` (one commit point; also the save table, the commit pairs and the design check `designs`); every version, manifest and trial in `harness/results/counterfactual/` (its README); figure `harness/results/figures/counterfactual_versions.png` (`scripts/counterfactual_figure.py`); `scripts/train_undo_by_hint.py`, `scripts/state_container_observe.py` (post hoc); pairs `harness/data/history-v1/hist2_cf*`, `hist2_cow*`, `hist2_commit*`; configs `rtx5070_hist2_*_hist2_cf*.yaml`, `_hist2_cow*.yaml`, `_hist2_commit*.yaml`, `_hinted_commit*.yaml`, `_hist2_distill.yaml`, `rtx5070_hist2_train_*commit.yaml`; eval-task results `harness/results/commit_point_eval.md`; second editor `scripts/editor_counterfactual.py`, `rtx5070_hist_train_hints2_phi4.yaml` |
 | Task documentation and every task fix | `harness/tasks/FAMILIES.md` |
 | Decisions that differ from the proposal | README, "Changes from the proposal" |
 | Training, export and baselines | README, "DPO training", "Serving the trained writer", "Static-ranking baseline", "Correctness-only baseline" |

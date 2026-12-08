@@ -116,6 +116,14 @@ def validate_dataset(data: dict) -> dict:
 
 
 def _validate(data: dict) -> dict:
+    """Check one exported dataset in full and return it unchanged.
+
+    Covers the header fields, every task and its sequences, one initial
+    sample per task, and every scheduled trial's steps (in order, stopping at
+    the first non-success) with their costs, test counts and source metrics.
+    Raises EvaluationError on the first problem; a missing key or wrong type
+    surfaces as KeyError / TypeError for validate_dataset to wrap.
+    """
     integer(data["schema_version"], "schema_version", 1)
     if data["schema_version"] != VERSION:
         raise EvaluationError("Unsupported evaluation record schema")
@@ -249,6 +257,9 @@ def _validate(data: dict) -> dict:
 
 
 def _source_metrics(value):
+    """Check an optional source-metrics object: counts that are non-negative
+    integers or null, a documentation density of at most one, and a boolean or
+    null syntax flag."""
     if value is None:
         return
     if not isinstance(value, dict):

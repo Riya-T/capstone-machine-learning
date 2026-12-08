@@ -75,6 +75,7 @@ class EditError(ValueError):
     """An edit that cannot be read or applied. str() is for the editor."""
 
     def __init__(self, reason: Reason, detail: str) -> None:
+        """Keep `detail` as the message and `reason` as the failure code."""
         super().__init__(detail)
         self.reason = reason
 
@@ -281,6 +282,8 @@ def _edit_path(
 
 
 def _matches(lines: list[str], search: tuple[str, ...], same) -> list[int]:
+    """Start indices where the `search` lines occur in `lines`, comparing line
+    pairs with `same` (exact, or ignoring trailing whitespace)."""
     n = len(search)
     return [
         i

@@ -50,6 +50,13 @@ CASE_FIELDS = (
 
 
 def _preview(root, digest):
+    """A display preview of a saved program for a review case.
+
+    Returns `{state, files}`: state says why no files are shown (no hash, no
+    store given, blob missing, blob over 2 MiB) or is "available", with each
+    file decoded for display and all files together cut at 128 KiB. A linked
+    blob raises EvaluationError.
+    """
     if digest is None:
         return dict(state="no_saved_source_hash", files=[])
     if root is None:

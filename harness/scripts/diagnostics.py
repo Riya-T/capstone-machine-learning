@@ -278,6 +278,7 @@ def bootstrap(per_task, statistic, n, seed):
 
 def ratio(key):
     """Build an agreement-rate statistic for one stability comparison type."""
+
     def statistic(counts_list):
         """Pool task-level counts and return agreement among jointly decided pairs."""
         both = sum(c[key, "both"] for c in counts_list)

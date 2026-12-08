@@ -77,6 +77,7 @@ _NOT_COMPARED = (
 
 
 def _hash_json(value: Any) -> str:
+    """SHA-256 hex digest of `value` as compact, key-sorted JSON (cache keys)."""
     text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -101,6 +102,7 @@ def _input_file_hashes(section: Any, base_dir: Path) -> dict[str, str]:
 
 
 def _without(section: dict, *fields: str) -> dict:
+    """A copy of a canonical config section with `fields` left out of the key."""
     return {k: v for k, v in section.items() if k not in fields}
 
 
@@ -359,6 +361,9 @@ class Store:
     """Transactional SQLite store for immutable runs, candidates, and trials."""
 
     def __init__(self, runs_dir: Path) -> None:
+        """Open (or create) the store in `runs_dir`: the blob folder and the
+        SQLite database in WAL mode, creating the schema on first use. Raises
+        StoreError if an existing database has a different schema version."""
         self.runs_dir = Path(runs_dir)
         self.blob_dir = self.runs_dir / "blobs"
         self.blob_dir.mkdir(parents=True, exist_ok=True)
@@ -386,12 +391,15 @@ class Store:
         self._db.close()
 
     def __enter__(self) -> Store:
+        """Use the store as a context manager; it is already open."""
         return self
 
     def __exit__(self, *exc: object) -> None:
+        """Close the connection when the `with` block ends."""
         self.close()
 
     def _transaction(self):
+        """A context manager running its block in one write transaction."""
         return _Transaction(self._db)
 
     # -- runs --
@@ -623,6 +631,8 @@ class Store:
     # -- helpers --
 
     def _select_one(self, table: str, where: dict[str, Any]) -> sqlite3.Row | None:
+        """The first row of `table` whose columns equal `where`, or None. Table
+        and column names come from this module; values are bound parameters."""
         return self._db.execute(
             f"SELECT * FROM {table} WHERE " + " AND ".join(f"{k} = ?" for k in where),
             list(where.values()),
@@ -662,12 +672,15 @@ class _Transaction:
     write lock up front, so a read-then-insert can't race another writer."""
 
     def __init__(self, db: sqlite3.Connection) -> None:
+        """Store the connection the transaction runs on."""
         self.db = db
 
     def __enter__(self) -> None:
+        """Begin the transaction, taking the write lock."""
         self.db.execute("BEGIN IMMEDIATE")
 
     def __exit__(self, exc_type: object, *rest: object) -> None:
+        """Commit, or roll back if the block raised."""
         self.db.execute("ROLLBACK" if exc_type else "COMMIT")
 
 

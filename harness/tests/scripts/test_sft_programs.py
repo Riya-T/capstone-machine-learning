@@ -10,9 +10,7 @@ from scripts.sft_programs import program_rows
 
 
 def _sample(candidate_id, index):
-    return SimpleNamespace(
-        candidate_id=candidate_id, key=SimpleNamespace(sample_idx=index)
-    )
+    return SimpleNamespace(candidate_id=candidate_id, key=SimpleNamespace(sample_idx=index))
 
 
 def test_program_rows_deduplicates_candidates_and_applies_the_program_cap():

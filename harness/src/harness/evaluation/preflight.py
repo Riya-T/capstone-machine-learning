@@ -27,6 +27,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _models(url):
+    """The model ids an OpenAI-compatible server advertises at `<url>/models`.
+
+    A plain GET with no proxy and no redirects, capped at 2 MiB; a malformed
+    or oversized reply raises EvaluationError.
+    """
     # Never send a prompt, API key or POST request during a readiness check.
     request = urllib.request.Request(url.rstrip("/") + "/models", method="GET")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
@@ -47,6 +52,8 @@ def _models(url):
 
 
 def _docker(*arguments):
+    """Run a read-only `docker` command and return its stripped stdout;
+    EvaluationError if it fails."""
     process = subprocess.run(["docker", *arguments], capture_output=True, text=True, timeout=10)
     if process.returncode:
         raise EvaluationError("Docker inspection failed; check the daemon and configured image")

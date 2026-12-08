@@ -42,6 +42,7 @@ METRIC_FIELDS = (
 
 
 def _mean(values):
+    """Arithmetic mean, or None for an empty list."""
     return statistics.mean(values) if values else None
 
 

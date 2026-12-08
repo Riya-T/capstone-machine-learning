@@ -1,0 +1,10 @@
+# rtx5070_hist2_eval.yaml with the writer fine-tuned (SFT, hist2_sft's recipe,
+# seed 42) on the chosen program of each of D's 83 preference pairs
+# (runs/rtx5070_pc/dpo/hist2_dpo.jsonl, scripts/chosen_programs.py): D's
+# programs and weights without the preference term. docs/progress_report.md,
+# "SFT on the editor's chosen programs".
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-chosen-sft
+writer:
+  backend:
+    model: writer-hist2_chosen_sft-ctx8k

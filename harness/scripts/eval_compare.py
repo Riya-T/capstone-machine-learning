@@ -10,6 +10,11 @@ tasks don't count as differences between writers.
 Usage (from harness/, inside WSL):
     uv run python scripts/eval_compare.py --base configs/rtx5070_eval.yaml \
         --other configs/rtx5070_eval_maintain.yaml --bootstrap 20000
+    # or from harness/scripts, also writing the tables to a file:
+    PYTHONPATH=. ../.venv/bin/python eval_compare.py --base ../configs/rtx5070_hist2_eval.yaml \
+        --other ../configs/rtx5070_hist2_eval_hinted.yaml --out /tmp/compare.md
+
+--seed sets the bootstrap's seed (default 20261105).
 """
 
 import argparse
@@ -30,7 +35,7 @@ def compare(base_cfg, other_cfg, n: int, seed: int) -> str:
         "First change works | Whole sequence works |",
         "|---|---|---|---|---|",
     ]
-    diffs = []
+    diffs = []  # per task: other minus base for each metric, then for the pass rate
     for t in common:
         b, o = base[t], other[t]
         diffs.append(tuple(o[m] - b[m] for m in METRICS) + (rate(o) - rate(b),))
@@ -50,8 +55,9 @@ def compare(base_cfg, other_cfg, n: int, seed: int) -> str:
         "|---|---:|---:|---:|---:|",
     ]
     names = [*METRIC_NAMES, "Writer samples passing the initial checks"]
-    keys = [*METRICS, None]
+    keys = [*METRICS, None]  # None: the pass rate, computed by rate()
     for i, (name, key) in enumerate(zip(names, keys, strict=True)):
+        # the first metric is a count of changes; the others are shares, shown in points
         bval = sum((base[t][key] if key else rate(base[t])) for t in common) / k
         oval = sum((other[t][key] if key else rate(other[t])) for t in common) / k
         lo, hi = intervals[i]

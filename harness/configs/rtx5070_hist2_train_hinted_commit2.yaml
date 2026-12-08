@@ -1,0 +1,12 @@
+# The commit hint with helpers (rtx5070_hist2_eval_hinted_commit2.yaml) on the
+# 16 history-suite train tasks, up to the initial checks only: its gate
+# against the first commit hint's train samples (rtx5070_hist2_train_hinted_commit.yaml,
+# 40 of 256 passing). docs/progress_report.md, "Commit hint with helpers".
+extends: rtx5070_hist2_eval_hinted_commit2.yaml
+name: rtx5070-hist2-train-hinted-commit2
+tasks:
+  include: [
+    cargo_holds, study_groups, garden_beds, relay_teams, bus_routes, wine_cellar,
+    mail_bins, aquarium_tanks, seating_chart, trail_huts, blood_fridges, ferry_decks,
+    folder_tree, tool_crib, herb_drying, quiz_rounds,
+  ]

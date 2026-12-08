@@ -140,6 +140,8 @@ class SandboxRunner:
     """Run programs in resource-limited Docker containers."""
 
     def __init__(self, cfg: SandboxConfig, owner: str = "harness") -> None:
+        """Store the sandbox config and the owner label for this runner's
+        containers. The image id is looked up lazily on first use."""
         self.cfg = cfg
         # A second label scopes sweep() to this owner's containers, so two
         # runs (or a test session) never remove each other's containers.
@@ -177,6 +179,8 @@ class SandboxRunner:
         return self._inspect_image()
 
     def _inspect_image(self) -> str | None:
+        """The configured image tag's content id, or None if Docker has no such
+        image (or cannot be reached)."""
         result = _docker(["image", "inspect", "--format", "{{.Id}}", self.cfg.image])
         return result.stdout.strip() if result.returncode == 0 else None
 
@@ -256,6 +260,9 @@ class SandboxRunner:
     def _start(
         self, name: str, timeout: float, start: float, out: Path, command: list[str]
     ) -> RunResult:
+        """Start the created container attached, kill it at `timeout`, and turn
+        its final state and status file into a RunResult. A failed inspect,
+        a container error and an unexplained SIGKILL are infra errors."""
         proc = subprocess.Popen(
             ["docker", "start", "--attach", name], stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )
@@ -331,6 +338,7 @@ class _CappedReader:
     TAIL = 4096
 
     def __init__(self, stream: IO[bytes] | None, cap: int) -> None:
+        """Set up the buffers and start draining `stream` on a daemon thread."""
         self.cap = cap
         self.data = bytearray()
         self.tail = bytearray()
@@ -339,6 +347,8 @@ class _CappedReader:
         self._thread.start()
 
     def _drain(self, stream: IO[bytes] | None) -> None:
+        """Read `stream` to EOF, keeping the first `cap` bytes and a rolling
+        tail, then close it (runs on the reader thread)."""
         if stream is None:
             return
         while chunk := stream.read1(65536):  # type: ignore[attr-defined]
@@ -411,6 +421,8 @@ def _docker(
 
 
 def _infra(cause: str, detail: str, start: float, command: list[str]) -> RunResult:
+    """An infra_error RunResult with no output, its cause code and detail, and
+    the wall time since `start`."""
     return RunResult(
         status="infra_error",
         exit_code=None,

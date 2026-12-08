@@ -17,6 +17,7 @@ UNRESOLVED_IMAGE = "image-resolved-at-execution"
 
 
 def _digest(body):
+    """SHA-256 hex digest of the canonical JSON encoding of `body`."""
     return hashlib.sha256(encoded(body)).hexdigest()
 
 

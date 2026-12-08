@@ -10,6 +10,12 @@ in the README).
 
 Usage (from harness/):
     .venv/bin/python scripts/merge_lora.py BASE_DIR ADAPTER_DIR OUT_DIR
+    .venv/bin/python scripts/merge_lora.py BASE_DIR ADAPTER_DIR OUT_DIR --dtype float16
+
+BASE_DIR is a sharded Hugging Face model (model.safetensors.index.json and its
+shards), ADAPTER_DIR a PEFT adapter (adapter_config.json and
+adapter_model.safetensors). OUT_DIR gets the merged shards, the index and the
+base directory's other .json/.txt files (config, tokenizer).
 """
 
 import argparse
@@ -17,7 +23,7 @@ import json
 import shutil
 from pathlib import Path
 
-PREFIX = "base_model.model."
+PREFIX = "base_model.model."  # PEFT's prefix on adapter tensor names
 
 
 def main() -> None:
@@ -44,6 +50,8 @@ def main() -> None:
         raise SystemExit("DoRA and rsLoRA adapters are not supported")
     scale = config["lora_alpha"] / config["r"]
 
+    # base weight name -> {"A": lora_A, "B": lora_B}; e.g. the adapter key
+    # base_model.model.<module>.lora_A.weight belongs to <module>.weight
     lora = {}
     with safe_open(args.adapter / "adapter_model.safetensors", "pt") as f:
         for key in f.keys():  # noqa: SIM118 (a safetensors handle, not a dict)
@@ -61,6 +69,7 @@ def main() -> None:
             for key in f.keys():  # noqa: SIM118
                 weight = f.get_tensor(key)
                 if key in lora:
+                    # W += scale * B @ A, computed in float32, stored in the chosen type
                     dtype = torch.float16 if args.dtype == "float16" else weight.dtype
                     a, b = lora[key]["A"].float(), lora[key]["B"].float()
                     weight = (weight.float() + scale * (b @ a)).to(dtype)
@@ -71,6 +80,7 @@ def main() -> None:
     missing = set(lora) - merged
     if missing:
         raise SystemExit(f"{len(missing)} adapter weights have no base weight, e.g. {min(missing)}")
+    # the index, then the other .json/.txt files (config, tokenizer); shards were written above
     shutil.copy(args.base / "model.safetensors.index.json", args.out)
     for path in args.base.iterdir():
         if path.suffix in (".json", ".txt") and not path.name.startswith("model."):

@@ -12,11 +12,29 @@ the same programs by the rule alone (the rewritten version always chosen),
 for the ablation. docs/progress_report.md, "Counterfactual pairs" (planned
 before the run).
 
-Usage (from harness/scripts; prepare, run and pairs need the configs' stored
-collections, the sandbox and, for run, the editor model):
-    PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py prepare
-    PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py run --hours 10
-    PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py pairs
+Subcommands (all paths relative to harness/scripts):
+
+- `prepare`: the passing programs of the POOL configs' writers, at most
+  --cap per task in a fixed random order (seed SEED), each with its
+  rewritten version (rewrite), which must pass the task's initial checks.
+  Writes both versions under ../results/counterfactual/<task>/
+  <candidate[:12]>/{original,rewritten}/ and manifest.json (round robin
+  over tasks). Reads the collection stores; needs the Docker sandbox.
+- `run`: the editor of EDIT_CONFIG edits both versions of each manifest
+  program on every sequence with the same seed, appending to trials.jsonl;
+  model answers are cached in --store. Resumable; stops after --hours.
+- `pairs`: from the trials, ../runs/rtx5070_pc/dpo/<--name>.jsonl (the
+  version the editor got further with; ties give no pair) and
+  <--name>_rule.jsonl (the rewritten version always chosen).
+- `report`: per refactoring, mean scores and wins of each version; the
+  rewritten - original difference with a task bootstrap and a sign test;
+  undo success per version; the difference per task.
+
+Usage (from harness/scripts, inside WSL):
+    PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py prepare --cap 6
+    PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py run --hours 10 \
+        --store /home/pc/counterfactual/store
+    PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py pairs --name hist2_cf
     PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py report
 """
 
@@ -47,15 +65,18 @@ POOL = {
     "../configs/rtx5070_hist_train_reflect.yaml": None,
 }
 EDIT_CONFIG = "../configs/rtx5070_hist_train_hints2.yaml"  # D's train editor
-OUT = Path("../results/counterfactual")
-PAIRS = Path("../runs/rtx5070_pc/dpo")
+OUT = Path("../results/counterfactual")  # versions, manifest and trials
+PAIRS = Path("../runs/rtx5070_pc/dpo")  # where the pair files go
 ARMS = ("original", "rewritten")
-SEED = 20261206
-CAP = 6
+SEED = 20261206  # program order in prepare, and the bootstrap
+CAP = 6  # default programs per task
 
 
 def rewrite(code: str):
-    """(rewritten text, refactorings applied) or None if neither applies."""
+    """(rewritten text, refactorings applied) or None if neither applies.
+
+    Inline Method first ("inline", required for a nested program), then
+    Encapsulate Field ("private", when some state attribute is public)."""
     text, done = code, []
     if nested(text):
         made = inline_variant(text)
@@ -72,22 +93,25 @@ def rewrite(code: str):
 
 
 def features(code: str) -> dict:
-    """The design features recorded in the manifest for one version of a program:
-    whether it is nested, whether its state is private, and its copy class."""
+    """The design features of a program kept in the manifest: nested (bool),
+    private (all state private: True/False, None without state) and copy (its
+    design_classes class: log, snapshot or plain)."""
     return {"nested": bool(nested(code)), "private": private_state(code), "copy": classify(code)}
 
 
 def prepare(args) -> None:
-    """Draw up to args.cap passing programs per train task, write each one's
-    original and rewritten version under OUT, and write OUT/manifest.json.
-    A program is left out when no refactoring applies or when its rewritten
-    version fails the task's initial checks."""
+    """Draw at most args.cap passing programs per task from the POOL
+    collections, rewrite each, and keep those whose rewritten version passes
+    the task's initial checks: both versions written under OUT, the
+    manifest to OUT/manifest.json. Prints the pool, the kept programs per
+    task and why the rest were left out. Needs the sandbox image (Docker)."""
     from harness.registry import load_tasks
     from harness.sandbox.evaluator import Evaluator
     from harness.sandbox.runner import make_runner
 
     cfg = load_config(Path(EDIT_CONFIG))
     tasks = load_tasks(cfg.tasks)
+    # task -> (candidate id, config path, program); each program once over all configs
     pool, seen = defaultdict(list), set()
     for path, allowed in POOL.items():
         pcfg = load_config(Path(path))
@@ -97,6 +121,8 @@ def prepare(args) -> None:
             for c in record.candidates:
                 if not c.initially_passed or c.candidate_id in seen:
                     continue
+                # a sample's hint is hints[sample index % number of hints]; keep the
+                # program if some sample of it was sent an allowed hint
                 if allowed is not None and not any(
                     hints[i % len(hints)] in allowed for i in c.sample_indices
                 ):
@@ -109,6 +135,7 @@ def prepare(args) -> None:
     rng = random.Random(SEED)
     kept, skipped = {}, Counter()
     for task_id in sorted(pool):
+        # sort first so the shuffle depends only on the seed, not on load order
         order = sorted(pool[task_id], key=lambda p: p[0])
         rng.shuffle(order)
         kept[task_id] = []
@@ -152,8 +179,8 @@ def prepare(args) -> None:
 
 
 def leading(steps) -> int:
-    """A trial's score: the number of editing steps that succeeded before the
-    first one that did not."""
+    """A trial's score: the number of steps with status "success" before the
+    first step without it."""
     n = 0
     for s in steps:
         if s.get("status") != "success":
@@ -163,10 +190,11 @@ def leading(steps) -> int:
 
 
 def run(args) -> None:
-    """Edit both versions of every manifest program on each of its task's
-    sequences, with the same seed for both, and append one row per trial to
-    OUT/trials.jsonl. Trials already there are skipped, so a stopped run
-    resumes; the run stops starting new programs after args.hours."""
+    """Edit both versions of every manifest program on each sequence with the
+    same seed, appending one row per trial (task, candidate, arm, sequence,
+    steps, score) to OUT/trials.jsonl. Trials already there are skipped;
+    stops starting programs after args.hours hours. Needs the sandbox and
+    the editor model; answers are cached in the store at args.store."""
     from harness.collection.editor import Editor
     from harness.models.backends import CachedBackend, derive_seed, make_backend
     from harness.registry import load_tasks
@@ -227,9 +255,9 @@ def run(args) -> None:
 
 
 def load_scores():
-    """(manifest programs, scores, steps) from OUT. scores maps
-    (candidate, arm) to {sequence: score}; steps maps
-    (candidate, arm, sequence) to that trial's step rows."""
+    """(manifest programs, scores: (candidate, arm) -> sequence -> score,
+    steps: (candidate, arm, sequence) -> step rows), from OUT/manifest.json
+    and OUT/trials.jsonl."""
     data = json.loads((OUT / "manifest.json").read_text())
     rows = [json.loads(line) for line in (OUT / "trials.jsonl").read_text().splitlines()]
     scores = defaultdict(dict)  # (candidate, arm) -> sequence -> score
@@ -241,7 +269,8 @@ def load_scores():
 
 
 def complete(programs, scores):
-    """Programs with both versions edited on the same, full set of sequences."""
+    """Programs with both versions edited on the same, full set of sequences
+    (at least two)."""
     out = []
     for m in programs:
         o, r = scores.get((m["candidate"], "original")), scores.get((m["candidate"], "rewritten"))
@@ -251,9 +280,10 @@ def complete(programs, scores):
 
 
 def pair_row(base: dict, chosen: dict, rejected: dict, rule: str) -> dict:
-    """One preference-pair row: the shared fields in base plus the chosen and
-    rejected sides' text, ids and scores, the rule that chose, and the
-    difference of the two mean scores (an exact fraction, as text)."""
+    """One preference pair: the fields of base plus each side's text, id and
+    per-sequence scores, the rule that chose, and the margin (difference of
+    the sides' mean scores, a Fraction written as a string such as "1/2").
+    chosen and rejected are dicts with keys text, id, scores and mean."""
     return base | {
         "chosen": chosen["text"],
         "rejected": rejected["text"],
@@ -267,9 +297,9 @@ def pair_row(base: dict, chosen: dict, rejected: dict, rule: str) -> dict:
 
 
 def pairs(args) -> None:
-    """Write PAIRS/<name>.jsonl (the version the editor did better on chosen,
-    ties dropped) and PAIRS/<name>_rule.jsonl (the rewritten version always
-    chosen) from the programs labelled on both versions."""
+    """Write the pair files PAIRS/<args.name>.jsonl (the editor's choice per
+    program, ties dropped) and PAIRS/<args.name>_rule.jsonl (the rewritten
+    version always chosen), from the complete programs' trials."""
     from harness.registry import build_writer_prompt, load_tasks, load_template
 
     cfg = load_config(Path(EDIT_CONFIG))
@@ -289,6 +319,7 @@ def pairs(args) -> None:
             "original": m["candidate"],
             "rewritten": hashlib.sha256(text["rewritten"].encode()).hexdigest(),
         }
+        # scores per sequence, one rep each ([[s1], [s2], ...]), as in collection pairs
         per = {arm: [[scores[(m["candidate"], arm)][s]] for s in seqs] for arm in ARMS}
         means = {arm: Fraction(sum(x[0] for x in per[arm]), len(seqs)) for arm in ARMS}
         task = tasks[m["task"]]
@@ -322,9 +353,11 @@ def pairs(args) -> None:
 
 
 def report(_args) -> None:
-    """Print the original-against-rewritten comparison: a table per
-    refactoring, the mean difference with a bootstrap interval over tasks and
-    a sign test, how often undo works in each version, and per-task means."""
+    """Print the counterfactual results on the complete programs: a table
+    per refactoring (programs, mean score of each version, programs better
+    under each and ties), the rewritten - original difference with a task
+    bootstrap and an exact sign test, undo success per version, and the
+    mean difference per task."""
     programs, scores, steps = load_scores()
     labelled = complete(programs, scores)
     print(f"Programs with both versions edited on every sequence: {len(labelled)}")
@@ -388,7 +421,7 @@ def report(_args) -> None:
 
 
 def main() -> None:
-    """Parse the subcommand and run it."""
+    """Parse the command line and run the chosen subcommand."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prepare")

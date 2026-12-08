@@ -162,6 +162,7 @@ class _Unusable(Exception):
     the turn summaries."""
 
     def __init__(self, feedback: str, note: str) -> None:
+        """Store the feedback for the editor and the note for the turn summary."""
         self.feedback = feedback
         self.note = note
 
@@ -195,6 +196,8 @@ class Editor:
         *,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        """Store the config and evaluator, and load the view, prompt template and
+        edit-format instructions that every session uses."""
         self.cfg = cfg
         # What the editor sees of a program at the start of a sequence.
         self.view = make_view(cfg.view_transform)
@@ -548,10 +551,13 @@ def _tokens(reported: int | None, text: str) -> int:
 
 
 def _cut(text: str, limit: int) -> str:
+    """`text` shortened to at most `limit` characters, ending in "..." if cut."""
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
 def _truncate_middle(text: str, limit: int) -> str:
+    """`text` cut to about `limit` characters by dropping its middle, so both
+    the start and the end of the check output (the failure summary) survive."""
     if len(text) <= limit:
         return text
     marker = "\n[... output truncated ...]\n"

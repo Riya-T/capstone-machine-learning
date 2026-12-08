@@ -1,0 +1,7 @@
+# The commit-pair writer, seed 44 (docs/progress_report.md, "Commit-pair writer
+# seeds 43 and 44"): the same 69 pairs and D's recipe as rtx5070_hist2_eval_hist2_commit.yaml.
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-commit-s44
+writer:
+  backend:
+    model: writer-hist2_commit_s44-ctx8k

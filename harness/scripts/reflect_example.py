@@ -317,6 +317,7 @@ HEADER = """\
 
 def write_configs(hint: str, attempt: int) -> None:
     """Write dev/train config variants that reuse the accepted design hint."""
+
     class Literal(str):
         """Mark YAML hint text for literal-block serialization."""
 

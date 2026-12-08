@@ -1,222 +1,245 @@
-"""Unit tests for the copy-on-write rewrite and the three-version bookkeeping.
+"""Unit tests for scripts/copy_counterfactual.py (the copy-on-write rewrite,
+loading and comparing the editor's trials, and the pair files).
 
-Covers the small AST helpers, cow_variant (the rewritten text, that it keeps
-the program's behaviour, that a failed call changes nothing, and each reason
-it refuses a program), load, undo_counts and compare. The subcommands that
-need the sandbox or a model (prepare, run, label, pairs) are not tested here.
+All inputs are small synthetic programs, tmp_path files and fakes; nothing
+touches the real store, sandbox or models.
 
-Usage: Run with ``uv run pytest tests/scripts/test_copy_counterfactual.py``.
+Usage:
+    uv run pytest tests/scripts/test_copy_counterfactual.py
 """
 
 import ast
+import hashlib
 import json
+import sys
+from argparse import Namespace
+from types import SimpleNamespace
 
-import copy_counterfactual
+import copy_counterfactual as cp
 import pytest
-from copy_counterfactual import (
-    Unsafe,
-    compare,
-    cow_variant,
-    is_dunder,
-    load,
-    names_in,
-    self_attr_node,
-    undo_counts,
-)
 
-# A rewritten (flat, private) program like those cow_variant gets: a public
-# changing method that can fail halfway, a private reading helper, a reader
-# and a static method.
-PROGRAM = '''"""A small bank."""
+from harness.models.parser import render_program
 
-
-class Bank:
+# A rewritten version (not nested, state set in __init__) with a public
+# changing method that can fail halfway, one that returns early, a reader
+# and a private helper.
+PROGRAM = """\
+class Shelf:
     def __init__(self):
-        self._balances = {}
-        self._log = []
+        self.items = []
+        self._limit = 3
 
-    def add_all(self, name, amounts):
-        """Add every amount; each must be positive."""
-        for amount in amounts:
-            if amount <= 0:
-                raise ValueError("amount")
-            self._balances[name] = self._get(name) + amount
-            self._log.append(amount)
-        return self._get(name)
+    def add_all(self, names):
+        for name in names:
+            if self._full():
+                raise ValueError("full")
+            self.items.append(name)
 
-    def _get(self, name):
-        return self._balances.get(name, 0)
+    def remove(self, name):
+        if name not in self.items:
+            return False
+        self.items.remove(name)
+        return True
 
-    def balance(self, name):
-        return self._balances.get(name, 0)
+    def size(self):
+        return len(self.items)
 
-    @staticmethod
-    def describe():
-        return "bank"
-'''
+    def _full(self):
+        return len(self.items) >= self._limit
+"""
 
 
-def make(code):
-    """Execute code and return a new Bank from it."""
+def shelf(code):
+    """Execute program text and return a new instance of its Shelf class."""
     namespace = {}
-    exec(code, namespace)
-    return namespace["Bank"]()
+    exec(compile(code, "<shelf>", "exec"), namespace)
+    return namespace["Shelf"]()
 
 
-def test_is_dunder_recognizes_only_special_names():
-    assert is_dunder("__init__")
-    assert not is_dunder("_private")
-    assert not is_dunder("__mangled")
+def expr(src):
+    """The AST node of one Python expression."""
+    return ast.parse(src, mode="eval").body
 
 
-def test_self_attr_node_matches_only_self_attributes_in_the_set():
-    nodes = [ast.parse(text, mode="eval").body for text in ("self._a", "self._b", "other._a")]
-
-    assert [self_attr_node(n, {"_a"}) for n in nodes] == [True, False, False]
+# --- small helpers ---------------------------------------------------------
 
 
-def test_names_in_collects_variables_and_arguments():
-    tree = ast.parse("def f(a, *, b):\n    c = a + b\n    return d")
-
-    assert names_in(tree) == {"a", "b", "c", "d"}
-
-
-def test_cow_variant_moves_state_into_one_dict_and_works_on_a_copy():
-    text = cow_variant(PROGRAM)
-
-    assert "import copy" in text.split("class Bank")[0]
-    assert '        self._state = {}\n        self._state["balances"] = {}' in text
-    assert "        new = copy.deepcopy(self._state)" in text
-    assert '            new["balances"][name] = self._get(new, name) + amount' in text
-    # the store goes before the return, which is the method's last statement
-    assert "        self._state = new\n        return self._get(new, name)" in text
-    # the helper takes the state as an argument; readers use self._state
-    assert "    def _get(self, state, name):" in text
-    assert '        return state["balances"].get(name, 0)' in text
-    assert '        return self._state["balances"].get(name, 0)' in text
-    assert '"""Add every amount; each must be positive."""' in text  # docstrings stay
-
-
-def test_cow_variant_keeps_the_results_of_successful_calls():
-    original, rewritten = make(PROGRAM), make(cow_variant(PROGRAM))
-
-    for bank in (original, rewritten):
-        assert bank.add_all("a", [1, 2]) == 3
-        assert bank.add_all("b", [4]) == 4
-    assert [rewritten.balance(k) for k in "ab"] == [original.balance(k) for k in "ab"]
-    assert rewritten.describe() == "bank"
-
-
-def test_cow_variant_makes_a_failed_call_change_nothing():
-    original, rewritten = make(PROGRAM), make(cow_variant(PROGRAM))
-
-    for bank in (original, rewritten):
-        with pytest.raises(ValueError):
-            bank.add_all("a", [5, -1])
-    assert original.balance("a") == 5  # the original keeps the half-done change
-    assert rewritten.balance("a") == 0
-    assert rewritten._state == {"balances": {}, "log": []}
-
-
-def test_cow_variant_appends_the_store_when_the_method_does_not_return():
-    code = PROGRAM.replace("        return self._get(name)\n", "")
-
-    text = cow_variant(code)
-    bank = make(text)
-    bank.add_all("a", [2])
-
-    assert bank.balance("a") == 2
-    assert "            self._log.append(amount)" not in text
-    assert '            new["log"].append(amount)\n        self._state = new' in text
-
-
-def test_cow_variant_does_not_import_copy_twice():
-    text = cow_variant("import copy\n\n" + PROGRAM.split('"""\n\n\n', 1)[1])
-
-    assert text.count("import copy") == 1
-
-
-def test_cow_variant_uses_another_name_when_new_is_taken():
-    code = PROGRAM.replace("for amount in amounts:", "new = 0\n        for amount in amounts:")
-
-    text = cow_variant(code)
-
-    assert "new_state = copy.deepcopy(self._state)" in text
-    assert make(text).add_all("a", [3]) == 3
+def test_unsafe_is_an_exception_carrying_its_reason():
+    assert issubclass(cp.Unsafe, Exception)
+    assert str(cp.Unsafe("nested")) == "nested"
 
 
 @pytest.mark.parametrize(
-    ("change", "reason"),
+    ("name", "expected"),
+    [("__init__", True), ("__len__", True), ("_helper", False), ("__x", False), ("x__", False)],
+)
+def test_is_dunder_matches_only_special_method_names(name, expected):
+    assert cp.is_dunder(name) is expected
+
+
+@pytest.mark.parametrize(
+    ("src", "expected"),
+    [("self.items", True), ("self.other", False), ("box.items", False), ("self.items.x", False)],
+)
+def test_self_attr_node_matches_self_attributes_in_the_set(src, expected):
+    assert cp.self_attr_node(expr(src), {"items"}) is expected
+
+
+def test_names_in_collects_variables_and_arguments():
+    fn = ast.parse("def f(a, b):\n    c = a + d\n    return c.e\n").body[0]
+
+    assert cp.names_in(fn) == {"a", "b", "c", "d"}
+
+
+# --- cow_variant -----------------------------------------------------------
+
+
+def test_cow_variant_moves_the_state_into_one_dict():
+    text = cp.cow_variant(PROGRAM)
+
+    assert text.startswith("import copy\n")
+    assert '        self._state = {}\n        self._state["items"] = []' in text
+    assert 'self._state["limit"] = 3' in text
+    assert '        return len(self._state["items"])' in text  # the reader
+
+
+def test_cow_variant_makes_changing_methods_work_on_a_copy():
+    text = cp.cow_variant(PROGRAM)
+
+    assert text.count("        new = copy.deepcopy(self._state)") == 2  # add_all, remove
+    assert '            new["items"].append(name)\n        self._state = new' in text
+    # remove: stored before each return
+    assert "            self._state = new\n            return False" in text
+    assert "        self._state = new\n        return True" in text
+
+
+def test_cow_variant_passes_the_state_to_private_helpers():
+    text = cp.cow_variant(PROGRAM)
+
+    assert "def _full(self, state):" in text
+    assert 'return len(state["items"]) >= state["limit"]' in text
+    assert "if self._full(new):" in text
+
+
+def test_cow_variant_keeps_the_behaviour_of_calls_that_succeed():
+    before, after = shelf(PROGRAM), shelf(cp.cow_variant(PROGRAM))
+    for box in (before, after):
+        box.add_all(["pen", "cup"])
+        assert box.remove("pen") is True
+        assert box.remove("lid") is False
+
+    assert before.size() == after.size() == 1
+
+
+def test_cow_variant_makes_a_failing_call_change_nothing():
+    before, after = shelf(PROGRAM), shelf(cp.cow_variant(PROGRAM))
+    for box in (before, after):
+        with pytest.raises(ValueError):
+            box.add_all(["a", "b", "c", "d"])
+
+    assert before.size() == 3  # the original keeps the first three
+    assert after.size() == 0
+
+
+def test_cow_variant_names_the_copy_new_state_when_new_is_taken():
+    code = PROGRAM.replace(
+        "        for name in names:", "        new = list(names)\n        for name in new:"
+    )
+
+    assert "        new_state = copy.deepcopy(self._state)" in cp.cow_variant(code)
+
+
+def test_cow_variant_adds_the_import_after_docstring_and_future_imports():
+    code = '"""Shelf module."""\nfrom __future__ import annotations\n\n' + PROGRAM
+
+    assert cp.cow_variant(code).split("\n")[:4] == [
+        '"""Shelf module."""',
+        "from __future__ import annotations",
+        "",
+        "import copy",
+    ]
+
+
+def test_cow_variant_does_not_import_copy_twice():
+    assert cp.cow_variant("import copy\n\n" + PROGRAM).count("import copy") == 1
+
+
+def changed(old, new):
+    """PROGRAM with the text old replaced by new (which must occur)."""
+    assert old in PROGRAM
+    return PROGRAM.replace(old, new)
+
+
+@pytest.mark.parametrize(
+    ("code", "reason"),
     [
+        (changed("len(self.items)\n", "len(getattr(self, 'items'))\n"), "reflection"),
+        (PROGRAM + "\n    def each(self):\n        yield from self.items\n", "generators"),
+        ("class A:\n    def __init__(self):\n        pass\n", "no state attributes"),
+        (PROGRAM + "\n    def add_one(self, name):\n        self.add_all([name])\n", "nested"),
+        (changed("self._limit = 3", "self._limit = 3\n        self._state = 1"), "already has"),
         (
-            (
-                "self._balances.get(name, 0)\n\n    def balance",
-                "getattr(self, '_balances').get(name, 0)\n\n    def balance",
-            ),
-            "reflection",
+            PROGRAM + "\n    def merge(self, other):\n        return other.items\n",
+            "reached through another object",
         ),
-        (("return self._balances.get(name, 0)\n\n    @", "yield 1\n\n    @"), "generators"),
+        (PROGRAM + "\n    def mark(self):\n        self.flag = True\n", "state set outside"),
+        (changed("self._limit = 3", "self._limit = 3\n        self._items = []"), "clash"),
+        ("copy = None\n" + PROGRAM, "the name copy is used"),
+        (PROGRAM + "\n    @classmethod\n    def make(cls):\n        return cls()\n", "classmethod"),
+        (PROGRAM + "\n    def _reset(self):\n        self.items.clear()\n", "helper changes"),
+        (PROGRAM + "\n    def handler(self):\n        return self.size\n", "used as a value"),
         (
-            ("        self._balances = {}\n        self._log = []\n", "        pass\n"),
-            "no state attributes",
-        ),
-        (("self._log = []", "self._log = []\n        self._state = None"), "already has _state"),
-        (
-            (
-                "return self._balances.get(name, 0)\n\n    @",
-                "self._seen = True\n        return 0\n\n    @",
-            ),
-            "state set outside __init__",
-        ),
-        (
-            (
-                "        return self._balances.get(name, 0)\n\n    def balance",
-                "        self._log.append(name)\n        return 0\n\n    def balance",
-            ),
-            "a private helper changes state",
-        ),
-        (
-            ("self._get(name) + amount", "self.balance(name) + amount"),
+            changed("self.items.append(name)", "self.items.append(name)\n            self.size()"),
             "a public method called inside a changing one",
         ),
         (
-            (
-                "        for amount in amounts:",
-                "        def check(x):\n            return x\n        for amount in amounts:",
+            changed(
+                "        for name", "        def check(n):\n            return n\n        for name"
             ),
             "a nested function",
         ),
-        (('"""A small bank."""', '"""A small bank."""\ncopy = None'), "the name copy is used"),
-        (("self._log = []", "self.log = []\n        self._log = []"), "attribute names clash"),
+        (
+            changed(
+                "return len(self.items) >=", "state = self.items\n        return len(state) >="
+            ),
+            "name state taken",
+        ),
+        (PROGRAM + "\n    def clear(self): self.items.clear()\n", "one-line method"),
+        (
+            changed("        for name", "        new, new_state = 1, 2\n        for name"),
+            "names new and new_state taken",
+        ),
+    ],
+    ids=[
+        "reflection",
+        "generator",
+        "no state",
+        "nested",
+        "has _state",
+        "other object",
+        "set outside init",
+        "names clash",
+        "copy name",
+        "classmethod",
+        "helper changes state",
+        "method as value",
+        "public call",
+        "nested function",
+        "state taken",
+        "one-line method",
+        "new taken",
     ],
 )
-def test_cow_variant_refuses_programs_it_cannot_rewrite_safely(change, reason):
-    old, new = change
-    assert PROGRAM.count(old) == 1
-    code = PROGRAM.replace(old, new)
-
-    with pytest.raises(Unsafe, match=reason):
-        cow_variant(code)
+def test_cow_variant_refuses_programs_it_cannot_rewrite_safely(code, reason):
+    with pytest.raises(cp.Unsafe, match=reason):
+        cp.cow_variant(code)
 
 
-def test_cow_variant_refuses_nested_programs():
-    code = PROGRAM.replace(
-        "    @staticmethod",
-        "    def add_twice(self, name, amount):\n"
-        "        self.add_all(name, [amount])\n"
-        "        self.add_all(name, [amount])\n\n"
-        "    @staticmethod",
-    )
-
-    with pytest.raises(Unsafe, match="nested"):
-        cow_variant(code)
-
-
-def write_rows(path, rows):
-    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+# --- load, undo_counts, compare --------------------------------------------
 
 
 def trial(candidate, arm, sequence, score, steps=()):
+    """One trials.jsonl row."""
     return {
         "candidate": candidate,
         "arm": arm,
@@ -226,66 +249,266 @@ def trial(candidate, arm, sequence, score, steps=()):
     }
 
 
+def write_jsonl(path, rows):
+    """Write rows as JSON lines."""
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
 def test_load_keeps_programs_with_every_arm_on_the_same_sequences(tmp_path, monkeypatch):
-    monkeypatch.setattr(copy_counterfactual, "OUT", tmp_path)
+    programs = [{"task": "t", "candidate": c} for c in ("c1", "c2", "c3")]
     manifest = tmp_path / "copy_manifest.json"
-    programs = [{"task": "t", "candidate": c} for c in ("full", "no_copy", "uneven")]
     manifest.write_text(json.dumps({"programs": programs}))
-    base = []
-    for c in ("full", "no_copy", "uneven"):
-        for arm in ("original", "rewritten"):
-            base += [trial(c, arm, "s1", 1), trial(c, arm, "s2", 0)]
-    write_rows(tmp_path / "trials.jsonl", base)
-    extra = tmp_path / "copy_trials.jsonl"
-    write_rows(
-        extra,
+    write_jsonl(
+        tmp_path / "trials.jsonl",
         [
-            trial("full", "copy", "s1", 2),
-            trial("full", "copy", "s2", 1),
-            trial("uneven", "copy", "s1", 2),
+            trial(c, arm, s, 1)
+            for c in ("c1", "c2", "c3")
+            for arm in ("original", "rewritten")
+            for s in ("s1", "s2")
         ],
     )
+    extra = tmp_path / "copy_trials.jsonl"
+    step = {"kind": "undo", "status": "success"}
+    write_jsonl(
+        extra,
+        [
+            trial("c1", "copy", "s1", 2, [step]),
+            trial("c1", "copy", "s2", 0),
+            trial("c3", "copy", "s1", 1),
+        ],
+    )
+    monkeypatch.setattr(cp, "OUT", tmp_path)
 
-    labelled, scores, steps = load(manifest=manifest, extra=(extra, tmp_path / "missing.jsonl"))
+    labelled, scores, steps = cp.load(cp.ARMS, manifest, (extra, tmp_path / "missing.jsonl"))
 
-    assert [m["candidate"] for m in labelled] == ["full"]
-    assert scores[("full", "copy")] == {"s1": 2, "s2": 1}
-    assert ("uneven", "copy", "s1") in steps
+    assert labelled == programs[:1]  # c2 lacks the copy arm, c3 one of its sequences
+    assert scores[("c1", "copy")] == {"s1": 2, "s2": 0}
+    assert steps[("c1", "copy", "s1")] == [step]
 
 
-def test_undo_counts_counts_reached_and_working_undo_steps_of_one_arm():
-    undo_ok = {"kind": "undo", "status": "success"}
-    undo_bad = {"kind": "undo", "status": "failed"}
-    other = {"kind": "add", "status": "success"}
+def test_undo_counts_counts_undo_steps_of_the_arm_and_labelled_programs():
+    labelled = [{"candidate": "c1"}]
+    undo_ok, undo_bad = {"kind": "undo", "status": "success"}, {"kind": "undo", "status": "fail"}
     steps = {
-        ("c1", "copy", "s1"): [other, undo_ok],
+        ("c1", "copy", "s1"): [{"kind": "add", "status": "success"}, undo_ok],
         ("c1", "copy", "s2"): [undo_bad],
         ("c1", "original", "s1"): [undo_ok],
-        ("not_labelled", "copy", "s1"): [undo_ok],
+        ("c2", "copy", "s1"): [undo_ok],
     }
 
-    assert undo_counts([{"candidate": "c1"}], steps, "copy") == (1, 2)
+    assert cp.undo_counts(labelled, steps, "copy") == (1, 2)
 
 
-def test_compare_reports_mean_difference_counts_and_sign_test():
-    labelled = [
-        {"candidate": "p1", "task": "t1"},
-        {"candidate": "p2", "task": "t2"},
-        {"candidate": "p3", "task": "t2"},
+def scored(values):
+    """Labelled programs and scores from {candidate: (task, score a, score b)},
+    each score the same on sequences s1 and s2."""
+    labelled = [{"task": t, "candidate": c} for c, (t, _, _) in values.items()]
+    scores = {}
+    for c, (_, a, b) in values.items():
+        scores[(c, "a")] = {"s1": a, "s2": a}
+        scores[(c, "b")] = {"s1": b, "s2": b}
+    return labelled, scores
+
+
+def test_compare_reports_a_constant_difference_exactly():
+    labelled, scores = scored({"c1": ("t1", 1, 2), "c2": ("t2", 0, 1)})
+
+    assert cp.compare(labelled, scores, "a", "b") == (
+        "+1.00 (95% over 2 tasks +1.00 to +1.00); 2 programs better b, 0 better a, "
+        "0 ties; exact sign test p = 0.5000"
+    )
+
+
+def test_compare_counts_wins_losses_and_ties():
+    labelled, scores = scored({"c1": ("t1", 1, 2), "c2": ("t2", 1, 1), "c3": ("t2", 2, 1)})
+
+    line = cp.compare(labelled, scores, "a", "b")
+
+    assert line.startswith("+0.00 (95% over 2 tasks ")
+    assert line.endswith("1 programs better b, 1 better a, 1 ties; exact sign test p = 1.0000")
+
+
+# --- report, pairs, write_pairs --------------------------------------------
+
+
+def test_report_prints_versions_comparisons_and_failed_undo_tests(monkeypatch, capsys):
+    labelled = [{"task": "t1", "candidate": "c1"}, {"task": "t2", "candidate": "c2"}]
+    level = {"original": 1, "rewritten": 1, "copy": 2}
+    scores, steps = {}, {}
+    for m in labelled:
+        for arm in cp.ARMS:
+            scores[(m["candidate"], arm)] = {"s1": level[arm], "s2": level[arm]}
+            undo = {"kind": "undo", "status": "success" if arm == "copy" else "fail"}
+            if arm != "copy":
+                undo["failed"] = ["test_undo_add"]
+            steps[(m["candidate"], arm, "s1")] = [undo]
+    monkeypatch.setattr(cp, "load", lambda: (labelled, scores, steps))
+
+    cp.report(None)
+    out = capsys.readouterr().out
+
+    assert "Programs with all three versions edited on every sequence: 2" in out
+    assert "| original | 1.00 | 0 of 2 |" in out
+    assert "| copy | 2.00 | 2 of 2 |" in out
+    assert "1. Copy - original: +1.00" in out
+    assert "2. Copy - rewritten: +1.00" in out
+    assert "Rewritten - original (these programs): +0.00" in out
+    assert "Most failed undo tests, original: [('test_undo_add', 2)]" in out
+    assert "Most failed undo tests, copy: []" in out
+
+
+def test_pairs_pairs_the_copy_version_with_the_original(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cp, "load", lambda: ("L", "S", None))
+    monkeypatch.setattr(cp, "write_pairs", lambda *a: calls.append(a))
+
+    cp.pairs(Namespace(name="hist2_cow"))
+
+    assert calls == [("hist2_cow", "copy", ("copy_on_write",), "L", "S")]
+
+
+def fake_registry(monkeypatch, module):
+    """Replace the config and task registry that write_pairs and prepare use
+    with fakes; every task's prompt is "prompt for <task>"."""
+    import harness.registry
+
+    cfg = SimpleNamespace(
+        tasks=None,
+        writer=SimpleNamespace(prompt_template="template.txt"),
+        execution=SimpleNamespace(sandbox_workers=1),
+    )
+    monkeypatch.setattr(module, "load_config", lambda path: cfg)
+    monkeypatch.setattr(
+        harness.registry,
+        "load_tasks",
+        lambda tasks: {"t": SimpleNamespace(writer_view=lambda: "t")},
+    )
+    monkeypatch.setattr(harness.registry, "load_template", lambda path: "T")
+    monkeypatch.setattr(
+        harness.registry, "build_writer_prompt", lambda view, t: f"prompt for {view}"
+    )
+
+
+def test_write_pairs_writes_the_editors_choice_and_the_rule(tmp_path, monkeypatch, capsys):
+    means = {"c1": (0, 1, 2, 2), "c2": (1, 1, 1, 1), "c3": (2, 2, 0, 0)}  # original s1, s2; copy
+    labelled, scores = [], {}
+    for c, (o1, o2, n1, n2) in means.items():
+        m = {"task": "t", "candidate": c * 8, "file": "shelf.py", "refactorings": ["private"]}
+        labelled.append(m)
+        scores[(m["candidate"], "original")] = {"s1": o1, "s2": o2}
+        scores[(m["candidate"], "copy")] = {"s1": n1, "s2": n2}
+        for arm in ("original", "copy"):
+            f = tmp_path / "t" / m["candidate"][:12] / arm / "shelf.py"
+            f.parent.mkdir(parents=True)
+            f.write_text(f"# {c} {arm}\n")
+    monkeypatch.setattr(cp, "OUT", tmp_path)
+    monkeypatch.setattr(cp, "PAIRS", tmp_path)
+    fake_registry(monkeypatch, cp)
+
+    cp.write_pairs("cow", "copy", ("copy_on_write",), labelled, scores)
+
+    rule = [json.loads(x) for x in (tmp_path / "cow_rule.jsonl").read_text().splitlines()]
+    chosen = [json.loads(x) for x in (tmp_path / "cow.jsonl").read_text().splitlines()]
+    assert [r["rule"] for r in rule] == ["copy_rewrite"] * 3
+    assert all(r["chosen"].endswith("copy\n```\n") for r in rule)
+    assert [r["rule"] for r in chosen] == ["counterfactual"] * 2  # the tie dropped
+    first, last = chosen
+    assert first["chosen"] == render_program({"shelf.py": b"# c1 copy\n"})
+    assert first["chosen_id"] == hashlib.sha256(first["chosen"].encode()).hexdigest()
+    assert first["rejected_id"] == "c1" * 8
+    assert first["margin"] == "3/2" and first["chosen_scores"] == [[2], [2]]
+    assert first["refactorings"] == ["private", "copy_on_write"]
+    assert first["prompt"] == "prompt for t" and first["pairing_mode"] == "counterfactual"
+    assert last["chosen_id"] == "c3" * 8 and last["margin"] == "2"
+    assert "3 programs; ties 1; counterfactual pairs 2, 1 choosing the copy version" in (
+        capsys.readouterr().out
+    )
+
+
+def test_prepare_keeps_copy_versions_that_pass_the_initial_checks(tmp_path, monkeypatch, capsys):
+    import harness.sandbox.evaluator
+    import harness.sandbox.runner
+
+    class Evaluator:
+        """Initial checks that fail only the program in bad.py."""
+
+        def __init__(self, runner, workers=1):
+            """Accept the runner and worker count like the real evaluator."""
+
+        def check_initial(self, program, task):
+            """Pass unless the program's file is bad.py."""
+            return SimpleNamespace(passed="bad.py" not in program)
+
+    programs = [
+        {"task": "t", "candidate": c * 16, "file": f}
+        for c, f in (("a", "good.py"), ("b", "gen.py"), ("c", "bad.py"))
     ]
-    scores = {
-        ("p1", "original"): {"s": 0},
-        ("p1", "copy"): {"s": 1},
-        ("p2", "original"): {"s": 0},
-        ("p2", "copy"): {"s": 1},
-        ("p3", "original"): {"s": 1},
-        ("p3", "copy"): {"s": 1},
-    }
+    generator = PROGRAM + "\n    def each(self):\n        yield from self.items\n"
+    for m, code in zip(programs, (PROGRAM, generator, PROGRAM), strict=True):
+        f = tmp_path / "t" / m["candidate"][:12] / "rewritten" / m["file"]
+        f.parent.mkdir(parents=True)
+        f.write_text(code)
+    (tmp_path / "manifest.json").write_text(json.dumps({"programs": programs}))
+    monkeypatch.setattr(cp, "OUT", tmp_path)
+    monkeypatch.setattr(cp, "MANIFEST", tmp_path / "copy_manifest.json")
+    fake_registry(monkeypatch, cp)
+    runner = SimpleNamespace(ensure_image=lambda: None)
+    monkeypatch.setattr(harness.sandbox.runner, "make_runner", lambda cfg, owner: runner)
+    monkeypatch.setattr(harness.sandbox.evaluator, "Evaluator", Evaluator)
 
-    text = compare(labelled, scores, "original", "copy")
+    cp.prepare(None)
 
-    assert text.startswith("+0.67 (95% over 2 tasks ")
-    assert "2 programs better copy, 0 better original, 1 ties" in text
-    assert text.endswith("exact sign test p = 0.5000")
-    low, high = (float(x) for x in text.split("tasks ")[1].split(")")[0].split(" to "))
-    assert 0.5 <= low <= high <= 1.0  # task means are 1 and 0.5
+    made = (tmp_path / "t" / ("a" * 12) / "copy" / "good.py").read_text()
+    assert made == cp.cow_variant(PROGRAM)
+    data = json.loads((tmp_path / "copy_manifest.json").read_text())
+    assert data == {"arms": list(cp.ARMS), "seed": cp.SEED, "programs": programs[:1]}
+    out = capsys.readouterr().out
+    assert "copy versions: 1 of 3" in out
+    assert "'generators, async or scoping statements': 1" in out
+    assert "'copy version fails the initial checks': 1" in out
+
+
+# --- run and main ----------------------------------------------------------
+
+
+def test_run_labels_the_copy_versions(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cp, "label", lambda *a: calls.append(a))
+
+    cp.run(Namespace(hours=1.5, store="s"))
+
+    assert calls == [("copy", cp.MANIFEST, cp.TRIALS, 1.5, "s")]
+
+
+def call_main(monkeypatch, argv):
+    """Run main() with argv, every subcommand replaced by a recorder; return
+    (subcommand name, parsed arguments)."""
+    called = []
+    for name in ("prepare", "run", "report", "pairs"):
+        monkeypatch.setattr(cp, name, lambda args, name=name: called.append((name, args)))
+    monkeypatch.setattr(sys, "argv", ["copy_counterfactual.py", *argv])
+    cp.main()
+    return called[0]
+
+
+@pytest.mark.parametrize(
+    ("argv", "name", "expected"),
+    [
+        (["prepare"], "prepare", {}),
+        (["run"], "run", {"hours": 8.0, "store": "/home/pc/counterfactual/store"}),
+        (["run", "--hours", "3", "--store", "/tmp/s"], "run", {"hours": 3.0, "store": "/tmp/s"}),
+        (["pairs"], "pairs", {"name": "hist2_cow"}),
+        (["pairs", "--name", "x"], "pairs", {"name": "x"}),
+        (["report"], "report", {}),
+    ],
+)
+def test_main_parses_each_subcommand(monkeypatch, argv, name, expected):
+    called, args = call_main(monkeypatch, argv)
+
+    assert called == name
+    assert {k: getattr(args, k) for k in expected} == expected
+
+
+def test_main_requires_a_subcommand(monkeypatch):
+    with pytest.raises(SystemExit):
+        call_main(monkeypatch, [])

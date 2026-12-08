@@ -134,6 +134,9 @@ def prune_program(program: Program, task: Task) -> Program:
 
 
 def _prune_source(data: bytes, names: frozenset[str]) -> bytes:
+    """One Python file with the definitions and guards for `names` removed
+    (see prune_program). The original bytes come back if the file doesn't
+    parse, nothing matches, or the pruned text no longer parses."""
     try:
         source = data.decode("utf-8")
         tree = ast.parse(source)
@@ -187,6 +190,9 @@ def _blank_run(lines: list[str], i: int, step: int) -> int:
 
 
 def _only_for_later_changes(stmt: ast.stmt, names: frozenset[str]) -> bool:
+    """Whether `stmt` exists only for a later change: a function or class named
+    in `names`, or an `if` with no `else` whose single statement raises one of
+    those names (`raise Name` or `raise Name(...)`)."""
     if isinstance(stmt, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
         return stmt.name in names
     if isinstance(stmt, ast.If) and not stmt.orelse and len(stmt.body) == 1:

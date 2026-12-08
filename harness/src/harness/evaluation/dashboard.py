@@ -64,14 +64,18 @@ applyFilters();
 
 
 def _text(value):
+    """HTML-escaped text of `value`, or an em dash for None."""
     return "—" if value is None else escape(str(value), quote=True)
 
 
 def _rate(value):
+    """A fraction as a percentage with one decimal, or "unavailable" for None."""
     return "unavailable" if value is None else f"{value:.1%}"
 
 
 def _table(headers, rows, caption):
+    """A scrollable HTML table with a caption, escaped headers and pre-rendered
+    `<tr>` rows."""
     return (
         f'<div class="scroll"><table><caption>{escape(caption)}</caption><thead><tr>'
         + "".join(f'<th scope="col">{escape(h)}</th>' for h in headers)
@@ -82,6 +86,8 @@ def _table(headers, rows, caption):
 
 
 def _status(value):
+    """A status as a colored badge: success, failure (fail_* and initial
+    failures) or unknown (anything else, such as infra errors)."""
     category = (
         "success"
         if value == "success"
@@ -93,6 +99,7 @@ def _status(value):
 
 
 def _row(values, attributes=""):
+    """A `<tr>` of already-escaped cell values, with optional row attributes."""
     return f"<tr{attributes}>" + "".join(f"<td>{value}</td>" for value in values) + "</tr>"
 
 

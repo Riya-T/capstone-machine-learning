@@ -22,6 +22,10 @@ against 25 of 155 for copy-on-write alone.
   gains as much as D (+0.20 over the original writer, +0.02 to +0.40),
   but none of its programs has a commit point, even for the prompts it was
   trained on (1 of 128).
+- **Nor does the writer's own code.** Fine-tuned on 40 of its own
+  commit-point programs (written with the hint on the train tasks), the
+  writer writes a commit point in none of its 158 eval samples, and gains
+  nothing (+0.07, −0.02 to +0.16; section 3).
 
 All comparisons: paired task bootstrap (20,000 resamples, seed 20261105,
 `scripts/hist2_seed_pool.py`), on the programs that pass the initial checks
@@ -122,3 +126,35 @@ programs (D 79, original writer 0), mostly in getters that return a copy
 are on programs that are not nested and keep their state private; the line
 predicts 0.49 and it scores 0.50. Undo works in 9 of the 104 trials that
 reach it.
+
+## 3. Hint distillation
+
+Planned in `docs/progress_report.md` before the run ("Hint distillation").
+The original writer with the commit hint on the 16 train tasks
+(`configs/rtx5070_hist2_train_hinted_commit.yaml`, 16 samples each, up to
+the initial checks): 255 of 256 samples have a commit point and 40 pass, from
+11 tasks. Those 40 programs, each with the plain prompt
+(`scripts/sft_programs.py`), trained the writer with the correctness-only
+recipe (`harness.train_sft`, lr 3e-5, 3 epochs, seed 42; 15 steps, final
+loss 0.12). Eval with the plain prompt: run 20261208T152347Z-72cc78
+(`configs/rtx5070_hist2_eval_hist2_distill.yaml`).
+
+| Comparison (fixed beforehand) | On programs that pass | Per writer sample |
+|---|---|---|
+| S1. Distilled − original (primary) | +0.07 (−0.02 to +0.16) | −0.00 (−0.05 to +0.05) |
+| S2. − correctness-only SFT | +0.05 (−0.04 to +0.15) | +0.01 (−0.04 to +0.08) |
+| S3. − commit-pair writer | −0.13 (−0.37 to +0.09) | −0.11 (−0.25 to +0.01) |
+| S4. − commit hint | −1.88 (−2.06 to −1.71; 4 tasks) | −0.37 (−0.84 to +0.05) |
+
+- **Designs:** a commit point in 0 of 158 samples; its 74 passing
+  programs are all of the other designs.
+- **Correctness:** 51% of samples pass the initial checks (original
+  64%; −12 points, −21 to −3).
+- **Mechanism** (`scripts/reflect_mechanism.py`): 17% of its trials are on
+  programs with all state private and no nesting (original 0%), undo
+  works in 5 of the 102 trials that reach it (original 0 of 116), mean
+  0.37 against 0.44 predicted by the share line.
+
+By the reading fixed beforehand, the design so far only comes from the
+prompt. Its samples on its own train prompts and the dev tasks (whether it
+learned the design for the prompts it saw) are next in the queue.

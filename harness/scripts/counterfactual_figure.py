@@ -4,8 +4,13 @@ commit_counterfactual.py). Left: undo works, when reached (Wilson 95%
 interval). Right: mean changes before the first failure, minus the original
 version's, program by program (95% bootstrap over tasks, as in the reports).
 
-Computed from harness/results/counterfactual/*.jsonl. From harness/scripts:
+Computed from harness/results/counterfactual/*.jsonl (via copy_counterfactual.load),
+with the most versions whose labels are complete. Writes
+counterfactual_versions.png and .svg to --out (default ../results/figures).
+
+Usage (from harness/scripts, inside WSL):
     PYTHONPATH=. ../.venv/bin/python counterfactual_figure.py
+    PYTHONPATH=. ../.venv/bin/python counterfactual_figure.py --out /tmp/figures
 """
 
 import argparse
@@ -31,6 +36,7 @@ from counterfactual_pairs import SEED  # noqa: E402
 from nesting_probe import mean  # noqa: E402
 from new_approach_figures import BLUE, GRAY, GRID, INK, MUTED, SURFACE, save, style  # noqa: E402
 
+# y-axis label of each version (arm)
 NAMES = {
     "original": "Original",
     "rewritten": "Inlined, state private",
@@ -41,7 +47,9 @@ NAMES = {
 
 
 def wilson(k: int, n: int) -> tuple[float, float]:
+    """Return the Wilson score 95% interval (low, high) for k successes in n trials."""
     z = 1.96
+    # c is the interval's centre, h its half-width
     p = k / n
     c = (p + z * z / (2 * n)) / (1 + z * z / n)
     h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
@@ -58,6 +66,7 @@ def diff(labelled, scores, a, b) -> tuple[float, float, float]:
         )
     ts = list(by_task.values())
     rng = random.Random(SEED)
+    # resample whole tasks; boots[500] and boots[19499] are the 2.5% and 97.5% points
     boots = sorted(
         mean([x for t in (ts[rng.randrange(len(ts))] for _ in ts) for x in t]) for _ in range(20000)
     )
@@ -65,6 +74,7 @@ def diff(labelled, scores, a, b) -> tuple[float, float, float]:
 
 
 def point(ax, y, est, lo, hi, color, text) -> None:
+    """Draw one interval line with its estimate dot at height y, labelled right of it."""
     ax.plot([lo, hi], [y, y], color=color, linewidth=2.5, solid_capstyle="round", zorder=2)
     ax.plot(
         [est],
@@ -82,6 +92,7 @@ def point(ax, y, est, lo, hi, color, text) -> None:
 
 
 def main() -> None:
+    """Load the most complete set of versions, draw both panels and save the figure."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=Path("../results/figures"))
     args = parser.parse_args()
@@ -100,8 +111,8 @@ def main() -> None:
         1, 2, figsize=(10.5, 0.62 * len(arms) + 1.6), sharey=True,
         gridspec_kw={"wspace": 0.12, "width_ratios": [1, 1.15]},
     )  # fmt: skip
-    ys = list(range(len(arms)))[::-1]
-    undo_hi, diff_hi = 0.0, 0.0
+    ys = list(range(len(arms)))[::-1]  # the first version at the top
+    undo_hi, diff_hi = 0.0, 0.0  # widest interval ends, for the x limits
     for y, arm in zip(ys, arms, strict=True):
         color = GRAY if arm == "original" else BLUE
         k, n = undo_counts(labelled, steps, arm)

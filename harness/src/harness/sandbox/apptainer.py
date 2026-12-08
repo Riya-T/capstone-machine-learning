@@ -133,6 +133,9 @@ class ApptainerRunner:
     """Run programs in an isolated Apptainer image using the runner interface."""
 
     def __init__(self, cfg: SandboxConfig, sif: Path) -> None:
+        """Store the config and SIF path and convert the memory and file-size
+        limits to the units the wrapper's ulimit takes (KiB, 512-byte blocks).
+        The image id is computed lazily on first use."""
         self.cfg = cfg
         self.sif = Path(sif)
         self._image_id: str | None = None
@@ -176,6 +179,8 @@ class ApptainerRunner:
         return IMAGE_ID_PREFIX + digest.hexdigest()
 
     def _build(self) -> None:
+        """Build the SIF from the build context's definition file; SandboxError
+        if there is no definition or the build fails."""
         if self.cfg.build_context is None:
             raise SandboxError(f"image {self.sif} not found and no build_context set")
         definition = self.cfg.build_context / DEF_FILE
@@ -299,6 +304,9 @@ class ApptainerRunner:
         ]  # fmt: skip
 
     def _start(self, command: list[str], timeout: float, start: float, out: Path) -> RunResult:
+        """Run the apptainer command to completion or `timeout`, reading capped
+        output, and turn the wrapper's status file into a RunResult. Failures
+        to start, status mismatches and unexplained SIGKILLs are infra errors."""
         try:
             # A session of its own, so the whole run can be killed as a group.
             proc = subprocess.Popen(
@@ -407,6 +415,7 @@ def parse_size(text: str) -> int:
 
 
 def _memory_error(*readers: _CappedReader) -> bool:
+    """Whether "MemoryError" appears in any stream's kept output or its tail."""
     return any(b"MemoryError" in r.data or b"MemoryError" in r.tail for r in readers)
 
 
@@ -431,6 +440,8 @@ def _kill_tree(root: int) -> None:
 
 
 def _descendants(root: int) -> list[int]:
+    """Pids of every process descended from `root` (children, grandchildren,
+    ...), from a snapshot of /proc."""
     children: dict[int, list[int]] = {}
     for pid, (ppid, _) in _processes().items():
         children.setdefault(ppid, []).append(pid)
@@ -461,6 +472,7 @@ def _processes() -> dict[int, tuple[int, str]]:
 
 
 def _holds_file(pid: int, path: str) -> bool:
+    """Whether process `pid` has `path` open (one of its /proc fds links to it)."""
     try:
         fds = list(Path(f"/proc/{pid}/fd").iterdir())
     except OSError:
@@ -475,6 +487,8 @@ def _holds_file(pid: int, path: str) -> bool:
 
 
 def _stat(path: Path) -> tuple[int, int, int] | None:
+    """(inode, size, mtime) of a file, to notice it being replaced; None if
+    it cannot be read."""
     try:
         st = path.stat()
     except OSError:

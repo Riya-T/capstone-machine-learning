@@ -75,6 +75,9 @@ class FunctionEditError(ValueError):
 
 @dataclass(frozen=True)
 class _Def:
+    """Where one function or method sits in its file, and which of its lines
+    the outline keeps when the body is hidden."""
+
     qualname: str  # "func" or "Class.method"
     start: int  # first line, decorators included (0-based)
     end: int  # one past the last line
@@ -96,6 +99,7 @@ def function_defs(source: str) -> list[_Def]:
 
 
 def _def(node: ast.FunctionDef | ast.AsyncFunctionDef, prefix: str) -> _Def:
+    """The _Def of a function node; `prefix` is "" or "ClassName."."""
     first = node.body[0]
     keep = first.end_lineno if _is_docstring(first) else first.lineno - 1
     if first.lineno == node.lineno or keep >= node.end_lineno:
@@ -211,6 +215,8 @@ def apply_blocks(
 
 
 def _block_path(info: str, allowed: Sequence[str]) -> str:
+    """The file a code block changes: its file= label, or the only allowed file
+    when there is no label. Raises FunctionEditError otherwise."""
     match = re.search(r"\bfile=(\S+)", info)
     if match:
         path = match.group(1)
@@ -223,6 +229,11 @@ def _block_path(info: str, allowed: Sequence[str]) -> str:
 
 
 def _apply(source: str, code: str, opened: set[str] | None) -> tuple[str, list[str], list[str]]:
+    """Apply one block's top-level statements to one file's source.
+
+    Returns (new source, names changed or added, skipped items with reasons).
+    Raises FunctionEditError if the block is not valid Python.
+    """
     code = textwrap.dedent(code)  # methods sent without their class, still indented
     try:
         tree = ast.parse(code)
@@ -300,6 +311,8 @@ def _method_owner(source: str, node: ast.FunctionDef | ast.AsyncFunctionDef) -> 
 
 
 def _is_exception(node: ast.ClassDef) -> bool:
+    """Whether a class looks like an exception (a base named *Error,
+    *Exception or Warning), so a stray method is never given to it."""
     return any(
         isinstance(b, ast.Name) and (b.id.endswith(("Error", "Exception")) or b.id == "Warning")
         for b in node.bases
@@ -307,6 +320,9 @@ def _is_exception(node: ast.ClassDef) -> bool:
 
 
 def _put_class(source: str, node: ast.ClassDef, code_lines: list[str], opened: set[str] | None):
+    """Apply a sent class: insert it whole if it is new (unless every method
+    is only `...`), otherwise merge its methods and assignments into the
+    existing class member by member. Returns (source, changed, skipped)."""
     tree = ast.parse(source)
     if not any(isinstance(n, ast.ClassDef) and n.name == node.name for n in tree.body):
         methods = [s for s in node.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))]
@@ -371,6 +387,8 @@ def _put_member(source: str, cls: str | None, node: ast.stmt, code_lines: list[s
 
 
 def _insert_class(source: str, node: ast.ClassDef, code_lines: list[str]) -> str:
+    """Insert a new class after the last top-level statement defining a name
+    its bases or decorators use, or after the imports if none does."""
     tree = ast.parse(source)
     lines = source.split("\n")
     needed = {
@@ -387,6 +405,8 @@ def _insert_class(source: str, node: ast.ClassDef, code_lines: list[str]) -> str
 
 
 def _put_import(source: str, new: list[str]) -> str:
+    """Add an import statement after the existing imports (or the module
+    docstring), unless each of its lines is already a top-level import line."""
     tree = ast.parse(source)
     present = {
         line.strip()
@@ -402,40 +422,51 @@ def _put_import(source: str, new: list[str]) -> str:
 
 
 def _insert_at(lines: list[str], at: int, new: list[str], *, blank: bool) -> str:
+    """Join `lines` with `new` inserted before index `at`, framed by blank
+    lines if `blank`."""
     pad = [""] if blank else []
     return "\n".join(lines[:at] + pad + new + pad + lines[at:])
 
 
 def _append(lines: list[str], new: list[str]) -> str:
+    """Join `lines` with `new` added at the end of the file, after trailing
+    blank lines are dropped and two blank lines are put in (PEP 8 spacing)."""
     while lines and not lines[-1].strip():
         lines = lines[:-1]
     return "\n".join([*lines, "", "", *new, ""])
 
 
 def _after_imports(tree: ast.Module) -> int:
+    """Line index just after the last top-level import (or the module
+    docstring, or 0)."""
     imports = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
     return imports[-1].end_lineno if imports else _docstring_end(tree)
 
 
 def _docstring_end(tree: ast.Module) -> int:
+    """Line index just after the module docstring, or 0 if there is none."""
     return tree.body[0].end_lineno if tree.body and _is_docstring(tree.body[0]) else 0
 
 
 def _segment(node: ast.stmt, code_lines: list[str]) -> list[str]:
+    """The source lines of `node` (decorators included), dedented."""
     text = "\n".join(code_lines[_start(node) - 1 : node.end_lineno])
     return textwrap.dedent(text).split("\n")
 
 
 def _indent(line: str, indent: str) -> str:
+    """`line` with `indent` prefixed, leaving blank lines empty."""
     return indent + line if line.strip() else line
 
 
 def _start(node: ast.stmt) -> int:
+    """First line (1-based) of a statement, counting its decorators."""
     decorators = getattr(node, "decorator_list", [])
     return min([node.lineno, *(d.lineno for d in decorators)])
 
 
 def _is_docstring(node: ast.stmt) -> bool:
+    """Whether a statement is a bare string literal (a docstring)."""
     return (
         isinstance(node, ast.Expr)
         and isinstance(node.value, ast.Constant)
@@ -444,6 +475,8 @@ def _is_docstring(node: ast.stmt) -> bool:
 
 
 def _only_ellipsis(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Whether a def's body, docstring aside, is only `...` (the outline's
+    placeholder copied back)."""
     body = [s for s in node.body if not _is_docstring(s)]
     return all(
         isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant) and s.value.value is ...
@@ -452,6 +485,8 @@ def _only_ellipsis(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
 
 
 def _assigned_name(node: ast.stmt) -> str | None:
+    """The name a plain `name = ...` or `name: T = ...` statement assigns, or
+    None for any other statement."""
     if isinstance(node, ast.Assign) and len(node.targets) == 1:
         target = node.targets[0]
         return target.id if isinstance(target, ast.Name) else None
@@ -461,18 +496,23 @@ def _assigned_name(node: ast.stmt) -> str | None:
 
 
 def _member_name(node: ast.stmt) -> str | None:
+    """The name a def, class or simple assignment defines, else None."""
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         return node.name
     return _assigned_name(node)
 
 
 def _same_kind(node: ast.stmt) -> tuple[type, ...]:
+    """The statement types a sent member may replace: any def for a def, any
+    assignment for an assignment."""
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return (ast.FunctionDef, ast.AsyncFunctionDef)
     return (ast.Assign, ast.AnnAssign)
 
 
 def _defined_names(node: ast.stmt) -> set[str]:
+    """Top-level names a statement binds: a def or class name, imported names
+    (first part of a dotted import), or a simply assigned name."""
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         return {node.name}
     if isinstance(node, (ast.Import, ast.ImportFrom)):

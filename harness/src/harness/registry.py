@@ -351,6 +351,7 @@ class _Loader:
     """Checks one manifest against the task rules and builds the Task."""
 
     def __init__(self, root: Path, manifest: Manifest, rules: TasksConfig) -> None:
+        """Store the task directory, its parsed manifest and the config's task rules."""
         self.root = root
         self.m = manifest
         self.rules = rules
@@ -399,6 +400,12 @@ class _Loader:
         public: tuple[TaskFile, ...],
         private: tuple[TaskFile, ...],
     ) -> tuple[ChangeSequence, ...]:
+        """Build each change sequence with the tests and reference of every step.
+
+        Checks the number and length of sequences for the split, that every
+        change and reference is used, and that every superseded test is in
+        force when its change is applied. Raises TaskError on any problem.
+        """
         m, rules = self.m, self.rules
         if len(m.sequences) != rules.sequences_per_task:
             raise TaskError(
@@ -422,6 +429,9 @@ class _Loader:
             if len(set(ids)) != len(ids):
                 raise TaskError(f"{where}: a change appears twice")
 
+            # visible: public checks the editor may see so far; earlier: hidden
+            # tests of the initial spec and earlier changes, which must keep
+            # passing; dropped: test node ids that a change has superseded.
             visible, earlier, dropped = list(public), list(private), []
             steps = []
             for number, spec in enumerate(seq.steps, start=1):
@@ -440,6 +450,8 @@ class _Loader:
                 )
                 earlier += change.new_feature_tests
 
+                # A shared reference is keyed by the set of changes applied so
+                # far (sorted ids joined by "+"), whatever their order.
                 applied = "+".join(sorted(ids[:number]))
                 if spec.reference is not None:
                     ref_path = spec.reference
@@ -494,18 +506,21 @@ class _Loader:
             raise TaskError(f"{path} is outside the task directory") from None
 
     def _file(self, path: Path, where: str) -> TaskFile:
+        """Read a task file into a TaskFile; TaskError if it is not a file."""
         rel = self._rel(path)
         if not path.is_file():
             raise TaskError(f"{where}: {rel} is not a file")
         return TaskFile(rel, path.read_bytes())
 
     def _text(self, path: Path, where: str) -> str:
+        """Read a task file as text; TaskError if it is missing or not UTF-8."""
         try:
             return self._file(path, where).text
         except UnicodeDecodeError:
             raise TaskError(f"{where}: {self._rel(path)} is not UTF-8") from None
 
     def _tests(self, paths: tuple[Path, ...], where: str) -> tuple[TaskFile, ...]:
+        """Read test files, each of which must be named test_*.py and parse."""
         files = tuple(self._file(p, where) for p in paths)
         for f in files:
             name = PurePosixPath(f.path).name
@@ -515,6 +530,8 @@ class _Loader:
         return files
 
     def _program(self, directory: Path, where: str) -> dict[str, bytes]:
+        """Read a program directory (path -> bytes, caches ignored); it must
+        hold exactly the manifest's entry files."""
         rel = self._rel(directory)
         if not directory.is_dir():
             raise TaskError(f"{where}: {rel} is not a directory")
@@ -531,6 +548,8 @@ class _Loader:
         return program
 
     def _bug(self, spec: InitialBugSpec | StepBugSpec, where: str) -> PlantedBug:
+        """Load a planted-bug program; its must_fail tests must be non-empty and
+        disjoint from its must_pass tests."""
         must_fail, must_pass = frozenset(spec.must_fail), frozenset(spec.must_pass)
         if not must_fail:
             raise TaskError(f"{where}: planted bug {self._rel(spec.path)} has empty must_fail")
@@ -541,6 +560,8 @@ class _Loader:
         )
 
     def _change(self, spec: ChangeSpec) -> Change:
+        """Load a change request and its tests. Each superseded test must be an
+        existing `path::test_name` outside the change's own test files."""
         where = f"changes.{spec.id}"
         if not spec.new_feature_tests:
             raise TaskError(f"{where}: needs at least one new_feature_tests file")
@@ -567,6 +588,7 @@ class _Loader:
     # -- rules --
 
     def _check_entry_files(self) -> None:
+        """Require a non-empty, duplicate-free list of plain relative paths."""
         files = self.m.entry_files
         if not files or len(set(files)) != len(files):
             raise TaskError("entry_files: must be a non-empty list without duplicates")
@@ -576,6 +598,7 @@ class _Loader:
                 raise TaskError(f"entry_files: {name!r} must be a plain relative path")
 
     def _check_no_symlinks(self) -> None:
+        """Reject any symlink inside the task directory."""
         # Resolving paths already rejects links that point outside the task;
         # banning links entirely keeps the hash and the sandbox copy simple.
         for p in self.root.rglob("*"):
@@ -631,6 +654,7 @@ class _Loader:
         private: tuple[TaskFile, ...],
         changes: dict[str, Change],
     ) -> None:
+        """Reject two different test files with the same basename."""
         # Test files from different folders run together in one pytest call;
         # equal basenames make pytest's default import mode fail.
         files = list(public + private)
@@ -665,6 +689,8 @@ class _Loader:
                     )
 
     def _task_version(self) -> str:
+        """SHA-256 over every file in the task directory (relative path and
+        content hash, in path order), caches excluded."""
         # Every file counts, not only the ones the manifest names, so helper
         # files such as a conftest.py can't change silently.
         h = hashlib.sha256()
@@ -686,6 +712,7 @@ def _check_set(files: list[TaskFile], dropped: list[str]) -> CheckSet:
 
 
 def _file_of(node_id: str) -> str:
+    """The file part of a pytest node id (`path::test`)."""
     return node_id.partition("::")[0]
 
 
@@ -712,4 +739,5 @@ def _test_names(f: TaskFile) -> set[str]:
 
 
 def _ignored(rel: Path) -> bool:
+    """Whether a task-relative path is a Python or pytest cache artifact."""
     return bool(_IGNORED_NAMES & set(rel.parts)) or rel.suffix in _IGNORED_SUFFIXES

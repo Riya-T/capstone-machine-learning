@@ -1,7 +1,7 @@
 # Training a Code Writer on Later-Edit Outcomes: A Controlled Study
 
-CMSC673 capstone, final report (draft of 2026-12-03). All results are
-final.
+CMSC673 capstone, final report (draft of 2026-12-08). Runs still in
+progress are listed at the end of §7.10.
 
 ## Abstract
 
@@ -37,15 +37,27 @@ samples). An editor from another model family (Phi-4) confirms the gains
 over the original writer (+0.68 and +0.28 over three seeds). Fresh train
 collections give about half the first round's gain (+0.12 and +0.16;
 +0.17 on all three together), and adding correctness pairs restores the
-pass rate but shrinks the gain to +0.06. Controlled edits of programs show
-what the editor rewards. Undo works when each public method does its own
-work, and fails when a composite method calls the class's other
-state-changing methods: inlining those calls takes undo from 0 to 10 of 26
-programs. When the editor's own model writes the worked example instead of
-us, it describes no usable design and the trained writer gains nothing
-(+0.01, −0.07 to +0.10, three seeds), so the gains need a person to choose
-the design. We release the pipeline, tasks, every preference pair, the
-diagnostics and the controls.
+pass rate but shrinks the gain to +0.06. When the editor's own model
+writes the worked example instead of us, it describes no usable design and
+the trained writer gains nothing (+0.01, −0.07 to +0.10, three seeds), so
+the gains need a person to choose the design.
+
+To find what the editor rewards, we rewrote the same 80 train programs one
+design property at a time and had the editor change every version with
+the same seed. The properties that went with success are markers:
+inlining and private state change nothing (+0.01 changes). Making every
+change on a copy helps (+0.26). Storing that copy through one private
+method, called last, takes undo from 2 of 142 trials to 121 of 156
+(+0.98). Renamed `_set_state`, the method keeps 89% of that gain, so the
+structure does the work, not the word. Training on pairs of these rewrites
+does not teach the structure (1 of 128 samples, even on the training
+prompts), nor does fine-tuning on 40 of the writer's own programs with it
+(0 of 158), but a worked example with it does: on held-out tasks the editor
+then adds undo in 54 of 62 trials and gets 1.83 changes before the first
+failure, against 0.73 with our first example (+1.10, +0.45 to +1.70). The
+cost is correctness: on half the held-out tasks none of those programs
+passes. We release the pipeline, tasks, every preference pair, the
+rewritten programs and every trial, the diagnostics and the controls.
 
 ## 1. Introduction
 
@@ -1235,7 +1247,7 @@ The four versions, each built from the one before:
 The commit point against copy-on-write alone, the comparison fixed as
 primary before its run, is +0.72 (+0.53 to +0.89; 59 programs to 4).
 
-![The same programs in four versions](../harness/results/figures/counterfactual_versions.png)
+![The same programs in four versions, and the name control](../harness/results/figures/counterfactual_versions.png)
 
 **The properties §7.8 found are markers, not causes.** Inlining and
 private state do nothing on these programs. Copy-on-write helps, and on
@@ -1249,6 +1261,7 @@ on a copy, where the answer saves the state for undo:
 |---|---|---|---|---|
 | Copy-on-write | 1,293 | 63% | 20% | 17% |
 | One commit point | 2,162 | 7% | **91%** | 2% |
+| The same, named `_set_state` | 1,914 | 6% | **84%** | 10% |
 
 Only the middle place works: before the checks, calls that fail are
 recorded; after the store, the new state is saved instead of the old one.
@@ -1257,6 +1270,17 @@ top of the method. With a commit point it puts the save in the one place
 where the state is stored, and that is the right place. The copy table was
 read after the copy labels, and the commit rewrite designed from it; the
 commit labels and their table were planned before their run.
+
+**It is the structure, not the word.** "Commit" is a word from
+transactions, and it might tell the editor where a save belongs. So we
+renamed the method `_set_state`, as a plain setter would be called, and
+changed nothing else (the last row of the table above and of the figure).
+The editor still adds undo in 110 of 153 trials (72%, against 78%), and
+the setter version scores 1.31 changes against the commit version's 1.38:
+−0.07 (−0.18 to +0.03), 14 programs to 21, p = 0.31. Against copy-on-write
+alone it gains +0.64 (+0.41 to +0.87; 55 programs to 7), 89% of the commit
+point's +0.72. The name may help a little (10% of the setter's saves come
+after the store, against 2%), but the gain is the structure's.
 
 So the editor's success at adding undo depends on two properties, and each
 can be stated without naming undo: the state is changed on a copy, and it
@@ -1320,12 +1344,27 @@ on a copy, the 7B writer gets it wrong. So the design that makes code easy
 for the editor to change is one the writer can follow but not always write
 correctly.
 
+**The design stays in the prompt.** Can the writer learn the design from
+its own programs, where pairs of rewrites did not teach it? We fine-tuned
+it (the correctness-only recipe) on the 40 commit-point programs it wrote
+with the hint on the train tasks that pass the initial checks, each with
+the plain prompt. Without the hint it then writes a commit point in none
+of its 158 eval samples. It gains nothing over the original writer
+(+0.07, −0.02 to +0.16, on programs that pass; 0.00 per writer sample),
+and passes the initial checks less often (51% against 64%). A little of
+the surface moved: 17% of its trials are on programs with all state
+private and no nesting (original: none), and undo works in 5 of 102. At
+this scale, neither pairs of rewrites nor the writer's own programs move
+the structure into the weights; only the worked example carries it.
+
 Still running, with their comparisons fixed beforehand
-(`docs/progress_report.md`): the same rewrite with the method named
-`_set_state` (is it the name or the structure?); a writer fine-tuned on its
-own commit-hinted train programs, to see whether the design can be moved
-from the prompt into the weights; and seeds 43 and 44 of the writers
-above.
+(`docs/progress_report.md`): a writer fine-tuned only on the chosen program of each
+of D's 83 pairs (D without its preference term), to see whether the
+editor's preferences work through which programs are imitated or through
+the contrast with the rejected ones; the original, copy and commit versions and the commit
+hint's programs edited by Phi-4, to see whether the commit point helps an
+editor of another family; and seeds 43 and 44 of the writers above,
+the commit-pair writer included.
 
 ## 8. Discussion
 
@@ -1394,9 +1433,29 @@ the first kind more often. The copy design in the worked example is one
 way to get there. But our writer's copy programs mostly call other
 state-changing methods from their composites, which the editor cannot
 make undoable. So the editing outcomes reward a property of the program's
-structure, not the design we named. That property could be trained
-directly, for example with pairs that differ only in it. We found it on
-eval programs, though, so a test of that needs new tasks.
+structure, not the design we named.
+
+§7.10 tests that on train programs, with the program and the editor's
+seed held fixed, and corrects it. Inlining and private state are markers:
+given to the same programs, they change nothing. What the editor needs is
+two properties together: the state is changed on a copy, and stored in
+one method, called last. Then it puts its save in the one place that
+works, and adds undo in 78% of trials, against 1% for the same programs
+as the writer wrote them. Neither property names undo, and the method's
+name does not matter.
+
+**Teaching a design.** Knowing the design that works did not make it
+trainable by our recipe. Pairs that differ only in it, the editor
+deciding, gave a writer that gains about as much as D but writes no
+commit points, even on its own training prompts. What moved was what the
+chosen programs share at the surface: `copy.deepcopy` in getters, as the
+rule pairs moved the writer to underscores. DPO on matched pairs rewards
+the tokens that differ, and a structure spread over a whole class is not a
+few tokens. Plain fine-tuning on 40 of the writer's own commit-point
+programs did not teach it either (none in 158 samples). A worked example moved the writer at once, and on new tasks
+the editor then adds undo to almost every program that passes. Its limit
+is the 7B writer's correctness on the composite methods the design asks it
+to write in one piece.
 
 **What the original result does not say.** It does not say that
 maintainability cannot be learned from downstream outcomes. Three
@@ -1473,6 +1532,15 @@ above 0.3.
   - a per-sample gain over the prompt that comes from the pass rate, not
     from better programs. Its interval starts at 0 against the 32-sample
     prompted control and includes 0 with the second editor.
+- **The rewritten programs (§7.10) rest on:**
+  - 80 train programs of 15 tasks, the original writer's, rewritten by
+    code, so the versions are as alike as code can make them but not as
+    varied as programs a writer would write;
+  - one editor so far (Phi-4 on the same versions is running);
+  - a commit rewrite designed after reading the editor's answers on the
+    copy versions (its labels and comparisons were fixed before its run);
+  - one seed of each writer trained on the rewrites so far (seeds 43 and
+    44 are running), and a commit hint that only one writer was given.
 
 ## 9. Conclusion
 
@@ -1518,6 +1586,15 @@ the worked example instead of us, the example carries no such design and
 the trained writer gains nothing over the original (+0.01 on programs that
 pass, over three seeds). The gains depend on a person choosing the design
 that the training samples are drawn with.
+
+Rewriting the same train programs one property at a time, with the
+editor's seed fixed, shows that inlining and private state are markers,
+not causes. What works is changing the state on a copy and storing it
+through one method, called last: the editor then adds undo in 121 of 156
+trials, against 2 of 142 for the same programs as written, whatever the
+method is called. A worked example carries that design to new tasks
+(+1.10 changes over our first example), and pairs of rewrites do not
+teach it.
 
 ## Reproducibility and artifacts
 

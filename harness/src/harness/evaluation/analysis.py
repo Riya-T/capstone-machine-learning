@@ -46,10 +46,14 @@ def interval(values: list[float], samples: int, seed: int, confidence: float):
 
 
 def _task_signature(data):
+    """Map task id to its full task record, so two datasets can be checked for
+    identical task versions and sequences."""
     return {t["id"]: t for t in data["tasks"]}
 
 
 def _cells(data):
+    """Flatten a dataset into one cell per writer sample, tagged with method,
+    seed, task and family, with each editor trial scored as a trajectory."""
     tasks = {t["id"]: t for t in data["tasks"]}
     cells = []
     for sample in data["samples"]:
@@ -79,10 +83,17 @@ def _cells(data):
 
 
 def _mean(values):
+    """Arithmetic mean, or None for an empty list."""
     return statistics.mean(values) if values else None
 
 
 def _family_metrics(cells):
+    """Compute every metric in METRICS for one task family's cells.
+
+    Each metric is `{value, unresolved}`; a metric that depends on any
+    unresolved initial check or trajectory has value None. Regression and
+    new-feature failure rates are over the behaviorally evaluated steps.
+    """
     unresolved_initial = any(c["sample"]["initial_status"] == "unresolved" for c in cells)
     known_initial = [
         c["sample"]["initial_status"] == "pass"
@@ -133,6 +144,8 @@ def _family_metrics(cells):
 
 
 def _summarize_families(families, metric, samples, seed, confidence):
+    """Family-weighted estimate and bootstrap interval of one metric, with how
+    many families contributed and whether coverage was complete."""
     values = [f[metric]["value"] for f in families.values() if f[metric]["value"] is not None]
     unresolved = any(f[metric]["unresolved"] for f in families.values())
     # Unknown work blocks the primary estimate. A known-subset mean is diagnostic only.
@@ -147,6 +160,11 @@ def _summarize_families(families, metric, samples, seed, confidence):
 
 
 def _counts(cells):
+    """Tally initial checks, trajectories and steps by outcome, and total the
+    known token and wall-time costs (counting records where a cost is missing).
+
+    Returns (counts, costs).
+    """
     counts = Counter()
     costs = {
         k: dict(known_total=0, missing_records=0) for k in ("tokens_in", "tokens_out", "wall_s")
@@ -177,6 +195,12 @@ def _counts(cells):
 
 
 def _source_descriptives(cells, *, initial_only=True):
+    """Family-weighted means of the generated programs' source metrics (size,
+    documentation density; comment and docstring lines too for all samples).
+
+    By default only initially passing samples count; samples without a metric
+    are counted as missing.
+    """
     passing = [c for c in cells if not initial_only or c["sample"]["initial_status"] == "pass"]
     names = ("source_lines", "python_documentation_density")
     if not initial_only:

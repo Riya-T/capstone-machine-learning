@@ -73,6 +73,8 @@ SAMPLE_FATES = (
 
 
 def _signs(a: Sequence[Fraction], b: Sequence[Fraction]) -> list[int]:
+    """Compare two candidates per sequence: 1 where `a` scores higher, -1 where
+    `b` does, 0 on a tie (the sequences must line up one to one)."""
     return [(x > y) - (x < y) for x, y in zip(a, b, strict=True)]
 
 
@@ -364,6 +366,10 @@ class Scorer:
     """Build deterministic preference pairs from stored editing outcomes."""
 
     def __init__(self, cfg: ScorerConfig, editor_reps: int) -> None:
+        """Validate the scorer config against the number of editor reps and store
+        the reps to score and the tiebreak / partial-credit thresholds as exact
+        Fractions. Raises ConfigError for an unknown rule, rep indices out of
+        range, or a partial_credit / tiebreak setting that does not fit the rule."""
         if cfg.rule not in RULES:
             raise ConfigError(f"scorer.rule: unknown rule {cfg.rule!r}; known: {sorted(RULES)}")
         reps = cfg.reps if cfg.reps is not None else tuple(range(editor_reps))
@@ -441,9 +447,7 @@ class Scorer:
                     partial_scores = self._partial_score_grid(
                         c, task, length, self.partial_credit[1]
                     )
-                    total = sum(
-                        (score for reps in partial_scores for score in reps), Fraction(0)
-                    )
+                    total = sum((score for reps in partial_scores for score in reps), Fraction(0))
                 elif self.tiebreak is not None:
                     total = self._credit_total(c, task, length)
                 eligible.append(
@@ -630,9 +634,11 @@ class Scorer:
             report["candidates"][task.task_id] = candidate_stats(task, load_program)
 
         pairs: list[dict] = []
-        rules = RULES if self.cfg.rule == "partial_credit" else {
-            name: decide for name, decide in RULES.items() if name != "partial_credit"
-        }
+        rules = (
+            RULES
+            if self.cfg.rule == "partial_credit"
+            else {name: decide for name, decide in RULES.items() if name != "partial_credit"}
+        )
         for rule in rules:
             for mode in PAIRING_MODES:
                 counts: Counter = Counter()
@@ -666,6 +672,9 @@ class Scorer:
         return ScoreResult(pairs, report)
 
     def _pair(self, task: TaskRecord, c: Comparison, load_program) -> dict:
+        """Build the JSON preference pair for a labeled comparison (`c.a` won):
+        the prompt, both programs rendered as completions, their scores and
+        margin, and the call keys that produced them."""
         records = {r.candidate_id: r for r in task.candidates}
         pair = {
             "task_id": task.task_id,
@@ -698,6 +707,8 @@ class Scorer:
 
 
 def _json_scores(scores: Sequence[Sequence[int | Fraction]]) -> list[list[int | float]]:
+    """Make per-rep scores JSON-friendly: whole numbers as int, other Fractions
+    as float."""
     return [
         [
             float(score) if isinstance(score, Fraction) and score.denominator != 1 else int(score)
@@ -844,9 +855,7 @@ def summary_table(report: dict) -> str:
         )
     elif primary_cfg["rule"] == "partial_credit":
         partial = primary_cfg["partial_credit"]
-        out.append(
-            f"  full partial-credit score (existing tests x{partial['existing_weight']:g})"
-        )
+        out.append(f"  full partial-credit score (existing tests x{partial['existing_weight']:g})")
     agreement = report["rep_agreement"]
     out += ["", f"Rep agreement: {'-' if agreement is None else f'{agreement:.2f}'}"]
     endings = ", ".join(f"{k} {v}" for k, v in report["step_endings"].items()) or "-"

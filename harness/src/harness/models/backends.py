@@ -93,6 +93,7 @@ def call_seed(seed: int, call_index: int) -> int:
 
 
 def _hash_json(value: object) -> str:
+    """SHA-256 hex digest of `value` as compact, key-sorted JSON."""
     text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
@@ -110,6 +111,7 @@ class OpenAICompatBackend:
         *,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
+        """Store the config and seed and build the chat-completions URL."""
         assert cfg.base_url is not None  # enforced by BackendConfig
         self.cfg = cfg
         self.seed = seed
@@ -162,6 +164,12 @@ class OpenAICompatBackend:
         return text
 
     def _post(self, body: dict) -> dict:
+        """POST `body` as JSON and return the decoded JSON reply.
+
+        Network errors, 429 and 5xx are retried up to max_retries times with
+        exponential backoff; other HTTP errors and non-JSON replies raise
+        BackendError at once, as does the last failure once retries run out.
+        """
         data = json.dumps(body).encode("utf-8")
         headers = {"Content-Type": "application/json"}
 
@@ -228,6 +236,8 @@ class MockBackend:
     """
 
     def __init__(self, cfg: BackendConfig, seed: int) -> None:
+        """Store the config and seed and load the fixture rules (ConfigError if
+        the fixtures are invalid)."""
         assert cfg.fixtures is not None  # enforced by BackendConfig
         self.cfg = cfg
         self.seed = seed
@@ -256,6 +266,10 @@ class MockBackend:
 
 
 def _load_mock_rules(path: Path) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Read a fixture file into `(regex, [(answer text, finish_reason), ...])`
+    rules, in order. Response files are read here, so the rules hold the text
+    itself. Raises ConfigError for a bad regex, an empty rule, or a response
+    without exactly one of text and file."""
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         fixtures = parse_dataclass(MockFixtures, data, base_dir=path.parent)
@@ -312,6 +326,7 @@ class InMemoryCallCache:
     """Dictionary-backed call cache used by focused backend tests."""
 
     def __init__(self) -> None:
+        """Start with an empty cache."""
         self.calls: dict[str, CachedCall] = {}
 
     def get(self, key: str) -> CachedCall | None:

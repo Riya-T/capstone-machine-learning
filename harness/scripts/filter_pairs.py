@@ -62,9 +62,11 @@ class _Rename(ast.NodeTransformer):
     """Rename every name that is not a def/class/import name or a builtin."""
 
     def __init__(self, keep: set[str]):
+        """Keep the names in `keep`; number every other name in order of first use."""
         self.keep, self.names = keep, {}
 
     def _name(self, name: str) -> str:
+        """The canonical name for `name`: itself if kept, else v0, v1, ... by first use."""
         if name in self.keep or name in BUILTINS or name == "self":
             return name
         return self.names.setdefault(name, f"v{len(self.names)}")

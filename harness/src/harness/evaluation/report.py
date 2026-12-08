@@ -41,6 +41,7 @@ def json_text(value):
 
 
 def _csv(rows, fields):
+    """CSV text, with a header row, of dict `rows` in the column order `fields`."""
     out = io.StringIO(newline="")
     writer = csv.DictWriter(out, fieldnames=fields)
     writer.writeheader()
@@ -49,10 +50,12 @@ def _csv(rows, fields):
 
 
 def _percent(value):
+    """A fraction as a percentage with one decimal, or "unavailable" for None."""
     return "unavailable" if value is None else f"{value:.1%}"
 
 
 def _points(value):
+    """A difference of fractions as signed percentage points, or "unavailable"."""
     return "unavailable" if value is None else f"{value * 100:+.1f} pp"
 
 

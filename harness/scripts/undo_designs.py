@@ -22,6 +22,12 @@ Subcommands (from harness/scripts, inside WSL, PYTHONPATH=.):
 - `probe --kind K`: the same labels for a probe's edited programs
   (`results/<kind>_probe/<task>/<id>/<arm>/edited/`, saved by
   `nesting_probe.py run`, or by `run --replay` for finished trials).
+
+Usage (from harness/scripts, inside WSL):
+    PYTHONPATH=. ../.venv/bin/python undo_designs.py stored
+    PYTHONPATH=. ../.venv/bin/python undo_designs.py probe --kind nesting
+    PYTHONPATH=. ../.venv/bin/python undo_designs.py probe --kind privacy \
+        --out ../results/privacy_probe
 """
 
 from __future__ import annotations

@@ -8,9 +8,28 @@ experimental design.
 ## Repository layout
 
 ```
-docs/       project documents (the proposal, the progress report)
-harness/    the pipeline: generates programs, runs the editor, builds preference pairs
+docs/                   project documents
+  final_report.md         the report: methods, every result, discussion
+  progress_report.md      running log of every run, its settings and its pre-registered comparisons
+Task_list.md            what is done, running and planned
+harness/                the pipeline (a Python package with its own pyproject.toml)
+  src/harness/            the package: collection, sandbox, models, training, evaluation
+  scripts/                analysis and data-building scripts (one job each; listed in docs/units.md)
+  tests/                  unit tests (mirroring src/ and scripts/) and integration tests
+  configs/                one YAML per experiment, all extending configs/base.yaml
+  tasks/                  the 60 tasks of the original testbed and the history suite
+  prompts/                writer and editor prompt templates
+  data/                   the preference pairs used for training, with manifests
+  results/                result pages and figures for every experiment
+  docs/                   guides: units and their tests, evaluation, sandbox, DPO sweep
+  docker/sandbox/         the sandbox image (Docker and Apptainer)
+  fixtures/, examples/    mock model answers; a synthetic evaluation walkthrough
 ```
+
+A user guide for the whole workflow (collect, build pairs, train, serve,
+evaluate, compare) is in [User guide](#user-guide-running-an-experiment-end-to-end)
+below; [harness/docs/units.md](harness/docs/units.md) lists every module and
+script with what it does and where it is tested.
 
 The harness grew out of an earlier pilot: a small trial on one task with a
 local 7B model as both writer and editor. It found problems such as the
@@ -208,7 +227,12 @@ and how to use it; `docs/units.md` lists every unit with its tests.
 | Editor | `collection/editor.py` | The turn loop above. |
 | Collection | `collection/collect.py` | Runs steps 1–4 for every task in the config, resuming wherever it stopped. |
 | Scorer | `collection/scorer.py` | Scores trials, applies the preference rules, counts every excluded sample or comparison by reason, writes the output files. |
-| Command line | `__main__.py` | `collect`, `validate-tasks`, `report`. |
+| Command line | `__main__.py` | `collect`, `validate-tasks`, `report`, and the `evaluate*` commands. |
+| DPO training | `train_dpo.py` | QLoRA DPO (optionally plus the chosen program's NLL) on preference pairs; fits a 12 GB GPU. |
+| SFT training | `train_sft.py` | The same setup with the supervised loss, for the SFT baselines. |
+| Datasets | `datasets.py` | The tracked training files in `data/`, with manifests and validation. |
+| Evaluation | `evaluation/` | Matched held-out writer comparisons, saved-only reports and dashboards. |
+| Analysis scripts | `scripts/` | One question per script, read from the store; listed by job in `docs/units.md`. |
 
 ### Tasks
 
@@ -297,13 +321,16 @@ image. Changing any of these starts fresh results instead of mixing old
 and new. Infrastructure errors (Docker failed, the model server was down)
 are never scored; the next run retries them.
 
-### Not built yet
+### Status
 
-The training baselines, the held-out comparison of all five methods and
-the comment ablation are done; their results are in `harness/results/`
-("Static-ranking baseline", "Correctness-only baseline" and "Comment
-ablation" below). Still to do from the proposal: applying the
-size-matching tool to real comparison results.
+Everything in the proposal is built and has been run: collection, DPO
+training, the baselines, the held-out comparison of all five methods and
+the comment ablation ("Static-ranking baseline", "Correctness-only
+baseline" and "Comment ablation" below), and then the history suite and
+its follow-up experiments (`docs/final_report.md` §7). The one proposal
+item not applied to real results is the size-matching tool
+(`evaluation/matching.py`). What is running now is listed in
+`Task_list.md`.
 
 The maintainability-focused prompt is in
 `prompts/writer_maintainable_v1.md`, with the team's collection config
@@ -545,6 +572,89 @@ the current tasks, for the editor at temperature 0.2
 sends SEARCH/REPLACE edits (`configs/rtx5070_pc_editor_patch.yaml`, worse
 at the changes and no better):
 `harness/results/diagnostics.md`.
+
+## User guide: running an experiment end to end
+
+This walks through the main experiment of the history suite (the writer D
+of `docs/final_report.md` §7) from nothing to a comparison table. Every
+other experiment is the same steps with a different config, pairs file or
+training option; each config's header says what it is for and how to run
+it, and `docs/progress_report.md` gives the exact commands and files of
+every run. Commands run from `harness/` inside Linux or WSL.
+
+**0. Setup.** `uv sync --extra training` (the training extra needs a CUDA
+GPU), Docker running, and Ollama serving the writer and the editor under
+the names in `configs/rtx5070_pc.yaml` (`qwen2.5-coder-7b-ctx8k` and
+`qwen2.5-coder-14b-ctx8k`: the official Q4_K_M files with an 8,192-token
+context). Check the tasks first:
+`uv run python -m harness validate-tasks --config configs/rtx5070_hist_train_hints2.yaml`.
+
+**1. Collect.** The writer writes 16 programs per train task, the passing
+ones go through the editor's change sequences, and every result is stored
+in `runs/rtx5070_pc/` as it happens (rerunning resumes):
+
+```bash
+uv run python -m harness collect --config configs/rtx5070_hist_train_hints2.yaml
+```
+
+**2. Build the pairs.** The scorer turns stored trials into preference
+pairs with no model calls. D's pairs are the aggregate rule's (83 pairs,
+kept in `data/history-v1/hist2_dpo.jsonl`):
+
+```bash
+uv run python -m harness report --config configs/rtx5070_hist2_train_aggregate.yaml --out OUT_DIR
+```
+
+**3. Train.** D is DPO plus the chosen program's NLL (`--nll-weight 1`);
+the baselines are supervised fine-tuning on passing programs
+(`scripts/sft_programs.py`) or on the editor's chosen programs
+(`scripts/chosen_programs.py`):
+
+```bash
+.venv/bin/python -m harness.train_dpo data/history-v1/hist2_dpo.jsonl \
+  --model Qwen/Qwen2.5-Coder-7B-Instruct --output-dir ../models/hist2_rpo_d \
+  --nll-weight 1 --learning-rate 3e-5 --epochs 3 --max-length 3200 --seed 42
+.venv/bin/python scripts/chosen_programs.py --pairs data/history-v1/hist2_dpo.jsonl \
+  --out runs/rtx5070_pc/dpo/hist2_chosen_sft.jsonl
+.venv/bin/python -m harness.train_sft runs/rtx5070_pc/dpo/hist2_chosen_sft.jsonl \
+  --model Qwen/Qwen2.5-Coder-7B-Instruct --output-dir ../models/hist2_chosen_sft \
+  --learning-rate 3e-5 --epochs 3 --seed 42
+```
+
+**4. Serve.** Merge the adapter and quantize it exactly like the base
+writer ("Serving the trained writer" above), as Ollama model
+`writer-<name>-ctx8k`.
+
+**5. Evaluate.** Each writer has an eval config naming its model
+(`configs/rtx5070_hist2_eval_<name>.yaml`); the base writer's is
+`configs/rtx5070_hist2_eval.yaml`. Each runs the same eval tasks, editor
+and seeds:
+
+```bash
+uv run python -m harness collect --config configs/rtx5070_hist2_eval.yaml
+uv run python -m harness collect --config configs/rtx5070_hist2_eval_hist2_rpo_d.yaml
+```
+
+(The stored history-suite results were collected with six tasks' files as
+they were before commit c066f99; see "Reproducibility" in
+`docs/final_report.md` to read them back.)
+
+**6. Compare.** All analysis reads the store only:
+
+```bash
+# task by task, with a paired task bootstrap
+uv run python scripts/eval_compare.py --base configs/rtx5070_hist2_eval.yaml \
+  --other configs/rtx5070_hist2_eval_hist2_rpo_d.yaml --out compare.md
+# pooled over training seeds (from scripts/)
+cd scripts && PYTHONPATH=. ../.venv/bin/python hist2_seed_pool.py --group base=base \
+  --group d=_hist2_rpo_d,_hist2_rpo_d_s43,_hist2_rpo_d_s44
+# which designs each writer's programs use
+PYTHONPATH=. ../.venv/bin/python design_classes.py --writer base=../configs/rtx5070_hist2_eval.yaml \
+  --writer d=../configs/rtx5070_hist2_eval_hist2_rpo_d.yaml
+```
+
+Every script's header gives its usage, and `harness/docs/units.md` lists
+them by job. Result pages and figures go in `harness/results/`.
 
 ## Changes from the proposal
 

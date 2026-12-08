@@ -21,19 +21,46 @@ program behaves the same; the state is now stored in one place, reached
 only by calls that passed their checks.
 
 docs/progress_report.md, "Commit-point counterfactual" (planned before the
-run).
+run), then "Commit-pair writer" and "Name control for the commit point".
 
-Usage (from harness/scripts; prepare, run, pairs and designs need the stored
-collections, the sandbox and, for run, the editor model; report reads the
-cached editor answers in STORE):
+Subcommands (all paths relative to harness/scripts):
+
+- `prepare`: commit_variant on every copy version of copy_manifest.json;
+  the versions that pass the task's initial checks go to
+  ../results/counterfactual/<task>/<candidate[:12]>/commit/ and
+  commit_manifest.json. With --setter, the same rewrite with the method
+  named _set_state (the name control) on the commit manifest's programs,
+  into .../setter/ and setter_manifest.json. Needs the Docker sandbox.
+- `run`: the editor edits each manifest program's commit (or, with
+  --setter, setter) version on every sequence with the seeds of the other
+  versions' trials, appending to commit_trials.jsonl (setter_trials.jsonl).
+  Model answers are cached in --store. Resumable; stops after --hours.
+- `report`: per version, mean score and undo success, the planned
+  comparisons L3 and L4 (and N1, N2 when the setter trials exist), and the
+  table of where the editor's answers save the state for undo.
+- `pairs`: preference pairs, commit version against the original, by the
+  editor's scores: ../runs/rtx5070_pc/dpo/<--name>.jsonl and
+  <--name>_rule.jsonl.
+- `designs`: per writer config, how many of its passing programs are
+  commit point, copy-on-write or other (commit_design), the edited
+  programs' mean score per design, and its samples with a commit point.
+  Reads the store only. With --check, classifies the four rewritten
+  versions of the manifest programs instead, as a check of commit_design.
+
+Usage (from harness/scripts, inside WSL):
     PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py prepare
-    PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py run --hours 8
+    PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py run --hours 8 \
+        --store /home/pc/counterfactual/store
     PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py report
-Then the commit-pair writer ("Commit-pair writer", planned before its run):
-    PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py pairs
+    # the name control
+    PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py prepare --setter
+    PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py run --setter --hours 4
+    # the commit-pair writer's training pairs and the design check
+    PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py pairs --name hist2_commit
     PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py designs --check
     PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py designs \
-        --writer base=../configs/rtx5070_hist2_eval.yaml --writer ...
+        --writer base=../configs/rtx5070_hist2_eval.yaml \
+        --writer commit-pair=../configs/rtx5070_hist2_eval_hist2_commit.yaml
 """
 
 import argparse
@@ -63,10 +90,11 @@ from nesting_probe import mean, nested, state_attrs
 
 from harness.config import load_config
 
+# The four versions of each program, in the order they were made.
 ARMS = ("original", "rewritten", "copy", "commit")
-TRIALS = OUT / "commit_trials.jsonl"
-MANIFEST = OUT / "commit_manifest.json"
-STORE = "/home/pc/counterfactual/store"
+TRIALS = OUT / "commit_trials.jsonl"  # the editor's trials on the commit versions
+MANIFEST = OUT / "commit_manifest.json"  # programs that have a commit version
+STORE = "/home/pc/counterfactual/store"  # cached editor answers (read by save_table)
 # The name control ("Name control for the commit point"): the commit version
 # with the method named like a plain setter.
 SETTER = "_set_state"
@@ -76,16 +104,21 @@ SETTER_MANIFEST = OUT / "setter_manifest.json"
 
 
 def is_docstring(s) -> bool:
-    """True if statement s is a bare constant (a docstring)."""
+    """Whether the statement `s` is a bare constant expression (a docstring)."""
     return isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
 
 
 def commit_variant(code: str, method: str = "_commit") -> str:
     """The commit-point version of a copy-on-write program (see the module
     docstring), its method named `method`. Raises Unsafe with the reason
-    when it does not apply."""
+    when it does not apply.
+
+    code is the copy version's source; the result is the same text with
+    every `self._state = new` outside __init__ replaced by
+    `self.<method>(new)` and the method itself inserted after __init__."""
     if method in code:
         raise Unsafe(f"name {method} taken")
+    # a copy version keeps all of its state in the one attribute self._state
     cls, attrs = state_attrs(code)
     if cls is None or set(attrs) != {"_state"}:
         raise Unsafe("not a copy version")
@@ -98,6 +131,8 @@ def commit_variant(code: str, method: str = "_commit") -> str:
     for name, m in methods.items():
         if name == "__init__":
             continue
+        # the copy pattern: the method's first statement is
+        # `<name> = copy.deepcopy(self._state)`; only that local may be stored
         body = [s for s in m.body if not is_docstring(s)]
         first = body[0] if body else None
         copy_var = None
@@ -114,6 +149,8 @@ def commit_variant(code: str, method: str = "_commit") -> str:
             targets = n.targets if isinstance(n, ast.Assign) else [n.target]
             if not any(ast.unparse(t) == "self._state" for t in targets):
                 continue
+            # every store of the whole state must be exactly `self._state = <copy>`
+            # on a line of its own, so the text edit below replaces just that line
             if (
                 copy_var is None
                 or not isinstance(n, ast.Assign)
@@ -129,6 +166,8 @@ def commit_variant(code: str, method: str = "_commit") -> str:
             stores += 1
     if not stores:
         raise Unsafe("no state stored by a public method")
+    # insert the commit method right after __init__, with the class's own
+    # indentation step (taken from __init__'s first statement)
     init_body = [s for s in init.body if not is_docstring(s)]
     step = init_body[0].col_offset - init.col_offset
     ind = " " * init.col_offset
@@ -150,7 +189,12 @@ def commit_variant(code: str, method: str = "_commit") -> str:
 def prepare(args) -> None:
     """The commit versions from the copy versions; with --setter, the setter
     versions (the same rewrite, the method named SETTER) of the programs
-    that have a commit version."""
+    that have a commit version.
+
+    Writes each version that passes the task's initial checks under
+    OUT/<task>/<candidate[:12]>/<arm>/ and the kept programs to MANIFEST
+    (SETTER_MANIFEST); prints how many were kept and why the rest were left
+    out. Needs the sandbox image (Docker)."""
     from harness.registry import load_tasks
     from harness.sandbox.evaluator import Evaluator
     from harness.sandbox.runner import make_runner
@@ -188,8 +232,8 @@ def prepare(args) -> None:
 
 
 def run(args) -> None:
-    """Label the commit versions, or with --setter the setter versions, with
-    the editor (see copy_counterfactual.label)."""
+    """Label the commit (or, with --setter, setter) versions with the editor,
+    by copy_counterfactual.label, for at most args.hours hours."""
     if args.setter:
         label("setter", SETTER_MANIFEST, SETTER_TRIALS, args.hours, args.store)
     else:
@@ -197,7 +241,8 @@ def run(args) -> None:
 
 
 def is_save(n) -> bool:
-    """self.<attr>.append(...) or .push(...), not on a redo stack."""
+    """Whether node n saves for undo: self.<attr>.append(...) or .push(...),
+    not on a redo stack (an attribute with "redo" in its name)."""
     return (
         isinstance(n, ast.Call)
         and isinstance(n.func, ast.Attribute)
@@ -210,13 +255,13 @@ def is_save(n) -> bool:
 
 
 def is_store(n) -> bool:
-    """True if node n is an assignment to self._state."""
+    """Whether node n stores the whole state: an assignment to self._state."""
     return isinstance(n, ast.Assign) and any(ast.unparse(t) == "self._state" for t in n.targets)
 
 
 def self_call(n, names) -> str | None:
-    """The method name if node n is a call `self.<name>(...)` with name in
-    names, else None."""
+    """The method name if node n is a call self.<name>(...) with name in
+    `names`, else None."""
     if (
         isinstance(n, ast.Call)
         and isinstance(n.func, ast.Attribute)
@@ -234,7 +279,11 @@ def where_saved(code: str) -> list[str]:
     checks and before the store (the place that works), after the store (it
     saves the new state), or not at all. A private method that saves counts
     at the line that calls it; one that saves and stores counts by its own
-    order."""
+    order.
+
+    Returns one label per such method, over every top-level class, or
+    ["unparsable"] when the code does not parse. Methods that copy the state
+    but neither save nor store add no label."""
     out = []
     try:
         tree = ast.parse(code)
@@ -254,6 +303,7 @@ def where_saved(code: str) -> list[str]:
                 helpers[name] = "save only"
             elif st:
                 helpers[name] = "store only"
+        # public methods that work on a deep copy of the whole state
         for name, fn in fns.items():
             if name.startswith("_"):
                 continue
@@ -264,6 +314,7 @@ def where_saved(code: str) -> list[str]:
             ):
                 continue
             raises = [n.lineno for n in nodes if isinstance(n, ast.Raise)]
+            # saves: (line, helper kind or None for a direct save); stores: lines
             saves, stores = [], []
             for n in nodes:
                 if is_save(n):
@@ -280,6 +331,8 @@ def where_saved(code: str) -> list[str]:
                 if stores:
                     out.append("no save")
                 continue
+            # judged by the first save: before the last raise means a call that
+            # fails is still recorded; after a store means the new state is saved
             line, kind = min(saves)
             if raises and line < max(raises):
                 out.append("before a check that raises")
@@ -291,8 +344,9 @@ def where_saved(code: str) -> list[str]:
 
 
 def answers(marker: str, exclude: tuple[str, ...] = ()) -> list[str]:
-    """The longest Python block of every cached editor answer in STORE that
-    contains marker and an undo method and none of the exclude strings."""
+    """The code of the cached editor answers in STORE (opened read-only) that
+    contain `marker` and an undo method and none of `exclude`: per answer,
+    its longest ```python block (answers without one are skipped)."""
     c = sqlite3.connect(f"file:{STORE}/harness.sqlite?mode=ro", uri=True)
     texts = [r[0] for r in c.execute("select response_text from model_calls")]
     c.close()
@@ -307,8 +361,11 @@ def answers(marker: str, exclude: tuple[str, ...] = ()) -> list[str]:
 
 
 def save_table() -> None:
-    """Print where the editor saves the state for undo (see where_saved), per
-    version, over the cached answers to each version."""
+    """Print a Markdown table: per version (copy, commit, setter), the number
+    of cached answers with an undo method and how their copying methods are
+    labelled by where_saved (count and share). A version without answers in
+    the store gets no row. Each version's answers are found by a line only
+    its program has (the copy rows exclude answers on the commit versions)."""
     print("Where the editor saves the state, per public method that works on a copy")
     print("(cached answers with an undo method, post hoc for copy, planned for commit):\n")
     kinds = [
@@ -341,7 +398,7 @@ def pairs(args) -> None:
 
 
 def self_attr(n) -> str | None:
-    """The attribute name if node n is `self.<attr>`, else None."""
+    """The attribute name if node n is exactly self.<name>, else None."""
     if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self":
         return n.attr
     return None
@@ -370,7 +427,10 @@ def commit_design(code: str) -> str:
     method copies a state attribute into a local (x = copy.deepcopy(self.a))
     and stores the local back (self.a = x, directly or through a private
     method). Commit point: copy-on-write, and every such store goes through a
-    private method, none in a public method."""
+    private method, none in a public method.
+
+    The first class (in ast.walk order) with a copy that is stored back
+    decides; unparsable code is "other"."""
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -378,6 +438,7 @@ def commit_design(code: str) -> str:
     for cls in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)):
         fns = {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
         private = {k: v for k, v in fns.items() if k.startswith("_") and not k.startswith("__")}
+        # stored: some copy is stored back; direct: some public method does it itself
         stored, direct = False, False
         for name, fn in fns.items():
             if name.startswith("_") or not (copies := copied_state(fn)):
@@ -388,11 +449,13 @@ def commit_design(code: str) -> str:
                     and isinstance(n.value, ast.Name)
                     and n.value.id in copies
                 ):
+                    # `self.a = x` where x is a copy of self.a
                     if any(self_attr(t) == copies[n.value.id] for t in n.targets):
                         stored = direct = True
                 elif (h := self_call(n, private)) is not None and any(
                     isinstance(a, ast.Name) and a.id in copies for a in n.args
                 ):
+                    # `self._h(x)` where the private method assigns a copied attribute
                     helper_stores = {
                         self_attr(t)
                         for m in ast.walk(private[h])
@@ -408,7 +471,14 @@ def commit_design(code: str) -> str:
 def designs(args) -> None:
     """Share of each writer's passing programs per commit_design (planned
     before the commit-pair writer's run), and the edited programs' mean
-    score per design."""
+    score per design.
+
+    args.writer: "label=config path" strings, one table row each. Columns:
+    passing programs (initially passed), count and share per design, mean
+    score (over sequences and reps) of the edited programs per design with
+    their number, and how many of all the writer's programs have a commit
+    point. With args.check, prints the design counts of the manifest
+    programs' four versions instead."""
     from design_classes import source
     from diagnostics import scored_programs
 
@@ -431,6 +501,8 @@ def designs(args) -> None:
     for spec in args.writer:
         label_, path = spec.split("=", 1)
         scores, records, programs = scored_programs(load_config(Path(path)))
+        # n: passing programs per design; edited: mean scores per design;
+        # written: every program (passing or not), by whether it has a commit point
         n, edited = Counter(), {k: [] for k in kinds}
         written = Counter()
         for record in records:
@@ -455,8 +527,10 @@ def designs(args) -> None:
 
 
 def report(_args) -> None:
-    """Print the four-version comparison, the name control if its trials
-    exist, and where the editor saves the state."""
+    """Print the commit-point results: per version, mean score and undo
+    success when reached (on programs with all four versions labelled), the
+    comparisons L3 (commit - copy) and L4 (commit - original), the name
+    control when its trials exist, and the save table."""
     labelled, scores, steps = load(ARMS, MANIFEST, (COPY_TRIALS, TRIALS))
     print(f"Programs with all four versions edited on every sequence: {len(labelled)}\n")
     print("| Version | Mean score | Undo works, when reached |")
@@ -477,7 +551,8 @@ def report(_args) -> None:
 
 
 def setter_report() -> None:
-    """The name control, on the programs with all five versions."""
+    """Print the name control, on the programs with all five versions: the
+    copy, commit and setter rows and the comparisons N1 and N2."""
     labelled, scores, steps = load(
         SETTER_ARMS, SETTER_MANIFEST, (COPY_TRIALS, TRIALS, SETTER_TRIALS)
     )
@@ -498,7 +573,7 @@ def setter_report() -> None:
 
 
 def main() -> None:
-    """Parse the subcommand and run it."""
+    """Parse the command line and run the chosen subcommand."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prepare")

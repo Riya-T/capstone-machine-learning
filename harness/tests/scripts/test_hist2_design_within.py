@@ -27,9 +27,7 @@ def test_compare_uses_only_tasks_with_both_design_groups():
         "writer-b": {"task-1": {"snapshot": [1.0]}},
     }
 
-    result = compare(
-        data, ["task-1"], "writer-a", "plain", "writer-b", "snapshot", n=20, seed=3
-    )
+    result = compare(data, ["task-1"], "writer-a", "plain", "writer-b", "snapshot", n=20, seed=3)
 
     assert "writer-a plain minus writer-b snapshot: +2.00" in result
     assert "1 tasks" in result

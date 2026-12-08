@@ -111,9 +111,7 @@ def main() -> None:
         for task in tasks.values():
             prompt = build_writer_prompt(task.writer_view(), template)
             limit = cfg.writer.samples_per_task
-            samples = store.candidates(
-                task.id, prompt_version(prompt), keys.writer, limit=limit
-            )
+            samples = store.candidates(task.id, prompt_version(prompt), keys.writer, limit=limit)
             rows.extend(
                 program_rows(
                     task.id,

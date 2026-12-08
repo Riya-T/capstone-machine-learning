@@ -90,8 +90,11 @@ def test_experiment_settings_change_the_hash(tmp_path, change):
 
 def test_default_train_settings_keep_the_existing_pair_source_hash():
     cfg = load_config(ROOT / "configs" / "rtx5070_train.yaml")
-    pair = json.loads((ROOT / "data" / "pairs-karin-v1" / "rtx5070_train.jsonl")
-                      .read_text(encoding="utf-8").splitlines()[0])
+    pair = json.loads(
+        (ROOT / "data" / "pairs-karin-v1" / "rtx5070_train.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()[0]
+    )
     assert settings_hash(settings(cfg)) == pair["source"]["settings_hash"]
 
 

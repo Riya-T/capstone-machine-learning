@@ -8,8 +8,7 @@ from scripts.edit_carryover import carryover, functions, touched
 
 def test_functions_extracts_top_level_and_class_methods():
     program = {
-        "main.py": b"class Box:\n    def put(self):\n        return 1\n\n"
-        b"def get():\n    return 2\n"
+        "main.py": b"class Box:\n    def put(self):\n        return 1\n\ndef get():\n    return 2\n"
     }
 
     found = functions(program)

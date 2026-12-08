@@ -43,6 +43,14 @@ nothing else changed.
 
 The comparisons of `run`/`report` were fixed before each run
 (docs/progress_report.md, "Why the trained writer's copy programs edit worse").
+
+Usage (from harness/scripts, inside WSL; --kind is nesting, privacy or inline):
+    PYTHONPATH=. ../.venv/bin/python nesting_probe.py observe
+    PYTHONPATH=. ../.venv/bin/python nesting_probe.py prepare --kind nesting
+    PYTHONPATH=. ../.venv/bin/python nesting_probe.py run --kind nesting \
+        --config ../configs/rtx5070_hist2_eval.yaml --store /home/pc/nesting_probe/store
+    PYTHONPATH=. ../.venv/bin/python nesting_probe.py run --kind nesting --replay
+    PYTHONPATH=. ../.venv/bin/python nesting_probe.py report --kind privacy
 """
 
 from __future__ import annotations
@@ -536,6 +544,7 @@ class Substitute(ast.NodeTransformer):
     """Substitute call arguments and rename locals in an inlined method body."""
 
     def __init__(self, args, renames):
+        """Keep the parameter -> argument expression map and the local renames."""
         self.args, self.renames = args, renames
 
     def visit_Name(self, node):

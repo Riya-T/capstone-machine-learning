@@ -144,6 +144,7 @@ def _identifiers(tree: ast.AST) -> Iterator[tuple[str, bool]]:
 
 
 def _fresh(prefix: str, taken: set[str]) -> Iterator[str]:
+    """Endless `prefix1`, `prefix2`, ... skipping any name already in `taken`."""
     i = 0
     while True:
         i += 1
@@ -336,6 +337,8 @@ def _docstrings(tree: ast.Module) -> list[tuple[ast.AST, ast.Expr]]:
 
 
 def _strip_docstrings(text: str, tree: ast.Module) -> str:
+    """`text` without its module, class and function docstrings (`tree` is its
+    parse). A docstring that is a body's only statement becomes `pass`."""
     # ast columns are UTF-8 byte offsets, so edit the lines as bytes.
     lines = [line.encode("utf-8") for line in text.splitlines(keepends=True)]
     # Bottom-up, so earlier positions stay valid as later lines change.
@@ -355,6 +358,8 @@ def _strip_docstrings(text: str, tree: ast.Module) -> str:
 
 
 def _strip_comment_tokens(text: str) -> str:
+    """`text` without its `#` comments. The tokenizer finds them, so a `#`
+    inside a string is kept; a line holding only a comment is removed."""
     lines = text.splitlines(keepends=True)
     tokens = tokenize.generate_tokens(io.StringIO(text).readline)
     comments = [t.start for t in tokens if t.type == tokenize.COMMENT]

@@ -5,8 +5,21 @@ The estimates and intervals are transcribed from the published reports:
 `harness/results/partial_credit.md`. This script plots those reported
 estimates; it does not recompute intervals from the run stores.
 
-Run from `harness/` with:
+Writes a PNG and an SVG of each figure to --out (default results/figures/):
+
+- history: history_editability, the history-suite training gains in
+  changes before the first failure, on programs that pass the initial tests.
+- partial_credit: partial_credit, the three partial-credit comparisons.
+- per_sample: history_per_sample, the second-round writer's gain when
+  samples that fail the initial tests count as zero.
+- final_results: final_results, the first two side by side (drawn only
+  when asked for with --only).
+
+Usage (from harness/, inside WSL; matplotlib is the `plots` extra):
     uv run --extra plots python scripts/new_approach_figures.py
+    uv run --extra plots python scripts/new_approach_figures.py --only final_results
+    uv run --extra plots python scripts/new_approach_figures.py --out /tmp/figures \
+        --only history --only per_sample
 """
 
 import argparse
@@ -58,7 +71,11 @@ def save(fig, out: Path, name: str) -> None:
 
 
 def forest_point(ax, y, estimate, low, high, color, label) -> None:
-    """Draw a point estimate and interval with a text label."""
+    """Draw a point estimate and interval with a text label.
+
+    Adds two lines to `ax` (the low-high interval, then the estimate's
+    marker) and the label as an annotation just right of `high`.
+    """
     ax.plot([low, high], [y, y], color=color, linewidth=2.5, solid_capstyle="round")
     ax.plot(
         estimate,
@@ -97,10 +114,11 @@ def history_figure(out: Path) -> None:
         ("DPO+NLL, second round (Phi-4 editor)", 0.68, 0.40, 1.06, ORANGE),
     ]
     fig, ax = plt.subplots(figsize=(10, 1.2 + 0.55 * len(rows)))
+    # y counts down, so the first row of the table is the top of the chart.
     ys = list(range(len(rows)))[::-1]
     for y, (_, estimate, low, high, color) in zip(ys, rows, strict=True):
         forest_point(ax, y, estimate, low, high, color, f"+{estimate:.2f}")
-    ax.axvline(0, color=GRAY, linewidth=1.2, zorder=1)
+    ax.axvline(0, color=GRAY, linewidth=1.2, zorder=1)  # no difference from the original
     ax.set_yticks(ys, [row[0] for row in rows])
     ax.set_ylim(-0.7, len(rows) - 0.3)
     ax.set_xlim(-0.1, 1.25)
@@ -128,6 +146,8 @@ def history_figure(out: Path) -> None:
 
 def partial_credit_figure(out: Path) -> None:
     """Plot the reported partial-credit comparisons and their intervals."""
+    # Pairwise differences among the untrained, coarse and tie-break
+    # writers (label, estimate, low, high, colour).
     rows = [
         ("Tie-break − coarse", -0.01, -0.16, 0.12, ORANGE),
         ("Coarse − untrained", 0.05, -0.06, 0.18, BLUE),
@@ -202,6 +222,8 @@ def per_sample_figure(out: Path) -> None:
 
 def final_results_figure(out: Path) -> None:
     """Compare conditional editability gains with all-sample gains."""
+    # label, then (estimate, low, high) among passing samples, then
+    # (estimate, low, high) over all samples, then the row colour.
     rows = [
         ("DPO+NLL, first round", 0.34, 0.17, 0.53, 0.13, 0.00, 0.28, BLUE),
         ("DPO+NLL, second round", 0.54, 0.32, 0.77, 0.14, -0.01, 0.29, ORANGE),
@@ -283,6 +305,7 @@ def main() -> None:
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     style()
+    # Without --only, every figure but final_results is drawn.
     selected = set(args.only or ("history", "partial_credit", "per_sample"))
     if "history" in selected:
         history_figure(args.out)

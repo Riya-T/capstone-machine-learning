@@ -171,6 +171,7 @@ class Evaluator:
     """Run isolated pytest checks against writer and editor programs."""
 
     def __init__(self, runner: Runner, workers: int = 1) -> None:
+        """Store the sandbox runner and how many runs may go at once."""
         self.runner = runner
         # Sandbox runs that are independent of each other run this many at a
         # time (config: execution.sandbox_workers). Each run has its own
@@ -385,10 +386,13 @@ def parse_junit(report: bytes, checks: CheckSet) -> list[CaseResult]:
 
 
 def _dotted(path: str) -> str:
+    """A test file path in JUnit's dotted form: `tests/test_a.py` -> `tests.test_a`."""
     return ".".join(PurePosixPath(path).with_suffix("").parts)
 
 
 def _node_id(classname: str, name: str, modules: Mapping[str, str]) -> str:
+    """The pytest node id (`path::test` or `path::Class::test`) for a JUnit
+    test case, given the dotted module -> file path map of the check set."""
     if classname in modules:
         return f"{modules[classname]}::{name}"
     module, _, cls = classname.rpartition(".")
@@ -400,6 +404,8 @@ def _node_id(classname: str, name: str, modules: Mapping[str, str]) -> str:
 
 
 def _combine(*results: CategoryResult) -> CategoryStatus:
+    """Overall status of several categories: infra_error if any had one, else
+    passed only if all passed."""
     statuses = {r.status for r in results}
     if "infra_error" in statuses:
         return "infra_error"

@@ -40,6 +40,7 @@ SHA_PATTERN = re.compile(r"^[0-9a-fA-F]{40}$")
 
 
 def _read_yaml(path: Path) -> dict[str, Any]:
+    """Load a YAML file that must hold a mapping; ValueError otherwise."""
     try:
         value = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
@@ -50,6 +51,8 @@ def _read_yaml(path: Path) -> dict[str, Any]:
 
 
 def _finite_number(value: Any, label: str, *, minimum: float = 0.0) -> float:
+    """Return `value` as a float if it is a finite number >= `minimum` (booleans
+    rejected); otherwise raise ValueError naming `label`."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{label} must be a number")
     if not math.isfinite(value) or value < minimum:
@@ -116,6 +119,7 @@ def load_spec(path: Path) -> dict[str, Any]:
 
 
 def _sha256(path: Path) -> str:
+    """SHA-256 hex digest of a file, read in 1 MiB chunks."""
     digest = hashlib.sha256()
     with path.open("rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
@@ -124,11 +128,14 @@ def _sha256(path: Path) -> str:
 
 
 def _line_count(path: Path) -> int:
+    """Number of lines in a UTF-8 text file (one per pair in a JSONL file)."""
     with path.open(encoding="utf-8") as source:
         return sum(1 for _ in source)
 
 
 def _git_state() -> tuple[str, bool]:
+    """The repository's HEAD commit and whether the working tree has changes.
+    Raises ValueError if git cannot be run."""
     try:
         commit = subprocess.run(
             ["git", "rev-parse", "HEAD"],
@@ -152,6 +159,8 @@ def _git_state() -> tuple[str, bool]:
 
 
 def _atomic_json(path: Path, value: dict[str, Any]) -> None:
+    """Write `value` as sorted, indented JSON via a temporary file and rename,
+    creating the parent directory if needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -159,6 +168,7 @@ def _atomic_json(path: Path, value: dict[str, Any]) -> None:
 
 
 def _run_id(sweep: str, setting: str, seed: int) -> str:
+    """Name of one training run: `<sweep>_<setting>_s<seed>`."""
     return f"{sweep}_{setting}_s{seed}"
 
 
@@ -169,6 +179,12 @@ def _eval_config(
     run_id: str,
     base_eval_config: str,
 ) -> Path:
+    """Write the dev evaluation config for one run and return its path.
+
+    The config extends `base_eval_config` and points the writer at the run's
+    trained model. It is loaded once to check it, and deleted again if it does
+    not load. Raises ValueError if the file already exists.
+    """
     filename = f"dpo-sweep-{sweep_name}-{run_id}.yaml"
     path = config_dir / filename
     if path.exists():
@@ -197,6 +213,13 @@ def _shell_script(
     hf_revision: str,
     runs: list[dict[str, Any]],
 ) -> str:
+    """Build the bash script that submits the sweep's Slurm jobs in sequence.
+
+    Each run gets a training job and then a dev evaluation job that waits on
+    it; each training job after the first waits on the previous evaluation.
+    Job ids are written back to the manifest via `record-jobs` as they are
+    submitted.
+    """
     relative_root = os.path.relpath(harness_dir, output_dir)
     lines = [
         "#!/usr/bin/env bash",
@@ -233,10 +256,12 @@ def _shell_script(
                 str(training["seed"]),
             ]
         )
+        # The dependency argument stays unquoted so bash expands ${PREVIOUS_JOB}.
         train_cmd = " ".join(
             arg if arg.startswith("--dependency=") else shlex.quote(arg) for arg in train_args
         )
         eval_config = Path(os.path.relpath(config_dir, harness_dir)) / run["evaluation"]["config"]
+        # `sbatch --parsable` prints `jobid[;cluster]`; ${X%%;*} keeps the job id.
         lines.extend(
             [
                 f"TRAIN_JOB=$({train_cmd})",

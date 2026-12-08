@@ -57,6 +57,7 @@ class ParseFailure:
     detail: str
 
     def __str__(self) -> str:
+        """Render as `category/reason: detail`."""
         # The form stored in the candidates table's parse_error column.
         return f"{self.category}/{self.reason}: {self.detail}"
 
@@ -127,12 +128,17 @@ def render_program(files: dict[str, bytes]) -> str:
 
 
 class _Failure(Exception):
+    """Internal signal that the answer is malformed; parse_program turns it
+    into a ParseResult failure."""
+
     def __init__(self, reason: Reason, detail: str) -> None:
+        """Store the failure reason code and a human-readable detail."""
         self.reason = reason
         self.detail = detail
 
 
 def _fail(category: Category, reason: Reason, detail: str) -> ParseResult:
+    """A failed ParseResult with no files."""
     return ParseResult(None, ParseFailure(category, reason, detail))
 
 
@@ -212,6 +218,12 @@ def _blocks(text: str, prose: list[str] | None = None) -> list[tuple[int, str, s
 
 
 def _path_from_label(info: str, line_no: int) -> str:
+    """The file path from a block's `python file=<path>` info string.
+
+    Raises _Failure for a missing or malformed label, or for a path that is
+    absolute, climbs with `..`, holds a backslash or quote, or is not in
+    normalized POSIX form.
+    """
     label = _LABEL.match(info)
     if label is None:
         if "file=" in info:

@@ -43,10 +43,13 @@ _MACHINE_ONLY = ("base_url", "request_timeout_s", "max_retries", "retry_backoff_
 
 
 def _file_sha256(path: Path | None) -> str | None:
+    """SHA-256 hex digest of the file's bytes, or None if there is no such file."""
     return hashlib.sha256(path.read_bytes()).hexdigest() if path and path.is_file() else None
 
 
 def _backend(backend: BackendConfig, base_dir: Path) -> dict[str, Any]:
+    """The backend settings that matter for the results: machine-only fields
+    dropped, and a mock backend's fixtures file counted by its content."""
     section = canonical(backend, base_dir)
     out = {k: v for k, v in section.items() if k not in _MACHINE_ONLY}
     if backend.fixtures is not None:  # mock backends: the answers are the model

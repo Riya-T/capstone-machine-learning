@@ -30,12 +30,30 @@ The copy version must pass the task's initial checks.
 docs/progress_report.md, "Copy-on-write counterfactual" (planned before the
 run).
 
-Usage (from harness/scripts; prepare, run and pairs need the stored
-collections, the sandbox and, for run, the editor model):
+Subcommands (all paths relative to harness/scripts):
+
+- `prepare`: cow_variant on the rewritten version of every program of
+  ../results/counterfactual/manifest.json (made by counterfactual_pairs.py
+  prepare); the copy versions that pass the task's initial checks go to
+  .../<task>/<candidate[:12]>/copy/ and copy_manifest.json. Needs the
+  Docker sandbox.
+- `run`: the editor edits each copy version on every sequence with the
+  seeds of the original and rewritten versions' trials, appending to
+  copy_trials.jsonl; model answers are cached in --store. Resumable; stops
+  after --hours.
+- `report`: per version, mean score and undo success when reached, the
+  planned comparisons (copy - original, copy - rewritten) and the hidden
+  undo tests that fail most often.
+- `pairs`: preference pairs, copy version against the original, by the
+  editor's scores: ../runs/rtx5070_pc/dpo/<--name>.jsonl and
+  <--name>_rule.jsonl (the copy version always chosen).
+
+Usage (from harness/scripts, inside WSL):
     PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py prepare
-    PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py run --hours 8
+    PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py run --hours 8 \
+        --store /home/pc/counterfactual/store
     PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py report
-    PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py pairs
+    PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py pairs --name hist2_cow
 """
 
 import argparse
@@ -57,23 +75,25 @@ from nesting_probe import changing_methods, mean, nested, sign_test, state_attrs
 from harness.config import load_config
 from harness.models.parser import render_program
 
+# The three versions of each program, in the order they were made.
 ARMS = ("original", "rewritten", "copy")
-TRIALS = OUT / "copy_trials.jsonl"
-MANIFEST = OUT / "copy_manifest.json"
+TRIALS = OUT / "copy_trials.jsonl"  # the editor's trials on the copy versions
+MANIFEST = OUT / "copy_manifest.json"  # programs that have a copy version
 
 
 class Unsafe(Exception):
-    """A rewrite cannot be made safely; the message says why. The program
-    is then left out of that version's manifest."""
+    """A rewrite does not apply to a program; the message gives the reason."""
+
+    pass
 
 
 def is_dunder(name: str) -> bool:
-    """True for special method names such as __init__ and __len__."""
+    """Whether name is a special method name such as __init__ or __len__."""
     return name.startswith("__") and name.endswith("__")
 
 
 def self_attr_node(n, attrs) -> bool:
-    """True if node n is `self.<a>` for a state attribute a in attrs."""
+    """Whether node n is self.<a> for an attribute a in attrs."""
     return (
         isinstance(n, ast.Attribute)
         and isinstance(n.value, ast.Name)
@@ -95,7 +115,13 @@ def names_in(node) -> set[str]:
 
 def cow_variant(code: str) -> str:
     """The copy-on-write version of code (see the module docstring). Raises
-    Unsafe with the reason when the rewrite is not safe."""
+    Unsafe with the reason when the rewrite is not safe.
+
+    The rewrite is a text edit at AST source positions, so every line it
+    does not touch keeps its text. It runs in three parts: checks that the
+    program fits (each failed check raises), the edits collected per line,
+    and `import copy` added when the module does not import it."""
+    # --- checks on the main class (state_attrs: the largest class with __init__)
     if re.search(r"\b(getattr|setattr|hasattr|vars|super)\(|__dict__|__slots__", code):
         raise Unsafe("reflection or super()")
     if re.search(r"\b(yield|nonlocal|global|async|await)\b", code):
@@ -130,6 +156,7 @@ def cow_variant(code: str) -> str:
                     and n.attr not in method_names
                 ):
                     raise Unsafe("state set outside __init__")
+    # self._items and self.items would both become the key "items"
     keys = {a: a.lstrip("_") or a for a in attrs}
     if len(set(keys.values())) != len(keys):
         raise Unsafe("attribute names clash without underscores")
@@ -154,6 +181,8 @@ def cow_variant(code: str) -> str:
         for name, m in methods.items()
         if any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in m.decorator_list)
     }
+    # three roles: public changing methods work on `new`, private helpers get
+    # the state as an argument, every other method (readers) reads self._state
     changing = changing_methods(cls)
     public_changing = {n for n in changing if not n.startswith("_") or is_dunder(n)}
     helpers = {n for n in methods if n.startswith("_") and not is_dunder(n) and n not in static}
@@ -188,6 +217,7 @@ def cow_variant(code: str) -> str:
                     if isinstance(n, ast.Lambda) and name not in helpers:
                         continue  # a lambda in a changing method closes over new
                     raise Unsafe("a nested function")
+    # the local that holds the copy: "new", or "new_state" when "new" is taken
     new = "new"
     if any(new in names_in(methods[n]) for n in public_changing):
         new = "new_state"
@@ -197,25 +227,20 @@ def cow_variant(code: str) -> str:
     if any(state in names_in(methods[n]) for n in helpers):
         raise Unsafe("name state taken in a helper")
 
-    # The rewrite is made on the source text, not by unparsing the tree, so
-    # comments, docstrings and layout stay as the writer wrote them. Edits are
-    # collected per line first and applied at the end, right to left within a
-    # line so earlier column offsets stay valid.
+    # --- edits, collected first and applied right to left per line so the
+    # column offsets of the AST stay valid
     lines = code.split("\n")
     spans = defaultdict(list)  # line index -> (start, end, replacement)
     inserts = defaultdict(list)  # line index -> lines inserted before it
     appends = defaultdict(list)  # line index -> lines inserted after it
 
     def indent_of(stmt) -> str:
-        """The indentation of stmt's line; Unsafe if stmt does not start it."""
+        """The indentation of stmt's first line; Unsafe if it is not alone there."""
         line = lines[stmt.lineno - 1]
         if line[: stmt.col_offset].strip():
             raise Unsafe("a statement shares its line")
         return line[: stmt.col_offset]
 
-    # Pass 1: in each method, redirect state reads and writes to the right
-    # dict (the copy, the helper's argument, or self._state), pass that dict
-    # to private helpers, and plan the lines to insert.
     for name, m in methods.items():
         if name in static:
             continue
@@ -226,6 +251,7 @@ def cow_variant(code: str) -> str:
         else:
             target = "self._state"
         for n in ast.walk(m):
+            # self.<attr> -> <target>["<key>"] (in __init__, self._state["<key>"])
             if self_attr_node(n, attrs):
                 if n.lineno != n.end_lineno:
                     raise Unsafe("attribute access over several lines")
@@ -246,6 +272,7 @@ def cow_variant(code: str) -> str:
                 and n.func.value.id == "self"
                 and n.func.attr in helpers
             ):
+                # self._helper(...) -> self._helper(<target>, ...)
                 f = n.func
                 line = lines[f.end_lineno - 1]
                 rest = line[f.end_col_offset :]
@@ -256,6 +283,7 @@ def cow_variant(code: str) -> str:
                 at = f.end_col_offset + 1
                 spans[f.end_lineno - 1].append((at, at, arg + sep))
         if name in helpers:
+            # def _helper(self, ...) -> def _helper(self, state, ...)
             if m.args.posonlyargs or not m.args.args:
                 raise Unsafe("helper arguments")
             first = m.args.args[0]
@@ -274,6 +302,8 @@ def cow_variant(code: str) -> str:
                 raise Unsafe("one-line __init__")
             inserts[body[0].lineno - 1].append(indent_of(body[0]) + "self._state = {}")
         if name in public_changing:
+            # copy first, store the copy before every return and after the last
+            # statement (unless it returns or raises)
             body = [
                 s
                 for s in m.body
@@ -293,7 +323,6 @@ def cow_variant(code: str) -> str:
             last = body[-1]
             if not isinstance(last, (ast.Return, ast.Raise)):
                 appends[last.end_lineno - 1].append(f"{ind}self._state = {new}")
-    # Pass 2: apply the in-line replacements, then the inserted lines.
     for i, sp in spans.items():
         text = lines[i]
         for start, end, rep in sorted(sp, key=lambda s: (s[0], s[1]), reverse=True):
@@ -305,8 +334,7 @@ def cow_variant(code: str) -> str:
         out.append(line)
         out.extend(appends.get(i, []))
     text = "\n".join(out)
-    # Add `import copy` after the module docstring and __future__ imports
-    # unless the program already imports it under its own name.
+    # --- `import copy`, after the module docstring and __future__ imports
     if not any(
         isinstance(n, ast.Import) and any(a.name == "copy" and not a.asname for a in n.names)
         for n in tree.body
@@ -334,9 +362,10 @@ def cow_variant(code: str) -> str:
 
 
 def prepare(_args) -> None:
-    """Write the copy version of every counterfactual-pairs program whose
-    rewritten version can be rewritten safely and still passes the task's
-    initial checks, and write MANIFEST with the programs kept."""
+    """Make the copy version of every program of counterfactual_pairs.py's
+    manifest; keep those that pass the task's initial checks (written under
+    OUT/<task>/<candidate[:12]>/copy/, listed in MANIFEST) and print why the
+    rest were left out. Needs the sandbox image (Docker)."""
     from harness.registry import load_tasks
     from harness.sandbox.evaluator import Evaluator
     from harness.sandbox.runner import make_runner
@@ -371,13 +400,18 @@ def prepare(_args) -> None:
 
 
 def run(args) -> None:
-    """Label the copy versions with the editor (see label)."""
+    """Label the copy versions with the editor for at most args.hours hours."""
     label("copy", MANIFEST, TRIALS, args.hours, args.store)
 
 
 def label(arm: str, manifest: Path, trials: Path, hours: float, store_dir: str) -> None:
     """Edit the arm's version of every manifest program on both sequences, with
-    the seeds of the original and rewritten versions' trials; append to trials."""
+    the seeds of the original and rewritten versions' trials; append to trials.
+
+    One JSON row per (program, sequence): task, candidate, arm, sequence,
+    steps and score (changes done before the first failure). Pairs already
+    in trials are skipped, so a stopped run resumes; model answers are
+    cached in the store at store_dir. Needs the sandbox and the editor model."""
     from harness.collection.editor import Editor
     from harness.models.backends import CachedBackend, derive_seed, make_backend
     from harness.registry import load_tasks
@@ -434,7 +468,12 @@ def label(arm: str, manifest: Path, trials: Path, hours: float, store_dir: str) 
 
 
 def load(arms=ARMS, manifest=MANIFEST, extra=(TRIALS,)):
-    """Programs of the manifest with every arm edited on the same sequences."""
+    """Programs of the manifest with every arm edited on the same sequences.
+
+    Reads OUT/trials.jsonl (original and rewritten versions) and each of the
+    `extra` trial files that exists. Returns (labelled manifest entries,
+    scores: (candidate, arm) -> sequence -> score, steps: (candidate, arm,
+    sequence) -> the trial's step rows)."""
     programs = json.loads(manifest.read_text())["programs"]
     rows = [json.loads(x) for x in (OUT / "trials.jsonl").read_text().splitlines()]
     for path in extra:
@@ -444,6 +483,7 @@ def load(arms=ARMS, manifest=MANIFEST, extra=(TRIALS,)):
     for r in rows:
         scores[(r["candidate"], r["arm"])][r["sequence"]] = r["score"]
         steps[(r["candidate"], r["arm"], r["sequence"])] = r["steps"]
+    # every arm has trials, and all arms have the same set of sequences
     labelled = [
         m
         for m in programs
@@ -467,7 +507,12 @@ def undo_counts(labelled, steps, arm) -> tuple[int, int]:
 
 
 def compare(labelled, scores, a, b) -> str:
-    """b - a: mean over programs, bootstrap over tasks, sign test."""
+    """b - a: mean over programs, bootstrap over tasks, sign test.
+
+    a and b are arm names; each program's value is its mean score over
+    sequences. Returns one line: the mean difference, its 95% interval from
+    20000 resamples of the tasks (seed SEED), the programs better under
+    each arm and the ties, and the exact sign test's p-value."""
     va = {m["candidate"]: mean(list(scores[(m["candidate"], a)].values())) for m in labelled}
     vb = {m["candidate"]: mean(list(scores[(m["candidate"], b)].values())) for m in labelled}
     by_task = defaultdict(list)
@@ -475,6 +520,8 @@ def compare(labelled, scores, a, b) -> str:
         by_task[m["task"]].append(vb[m["candidate"]] - va[m["candidate"]])
     ts = list(by_task.values())
     rng = random.Random(SEED)
+    # resample whole tasks with replacement; indices 500 and 19499 of the
+    # sorted means are the 2.5% and 97.5% points
     boots = sorted(
         mean([x for t in (ts[rng.randrange(len(ts))] for _ in ts) for x in t]) for _ in range(20000)
     )
@@ -488,8 +535,10 @@ def compare(labelled, scores, a, b) -> str:
 
 
 def report(_args) -> None:
-    """Print the three-version comparison: mean score and undo success per
-    version, the planned differences, and the undo tests that fail most."""
+    """Print the copy-on-write results: per version, mean score and undo
+    success when reached (programs with all three versions labelled), the
+    planned comparisons, and per version the four hidden undo tests that
+    fail most often."""
     labelled, scores, steps = load()
     print(f"Programs with all three versions edited on every sequence: {len(labelled)}\n")
     print("| Version | Mean score | Undo works, when reached |")
@@ -518,7 +567,8 @@ def report(_args) -> None:
 
 
 def pairs(args) -> None:
-    """Write the copy-against-original preference pairs (see write_pairs)."""
+    """Copy version against the original, by the editor's scores:
+    <args.name>.jsonl and <args.name>_rule.jsonl in PAIRS."""
     labelled, scores, _ = load()
     write_pairs(args.name, "copy", ("copy_on_write",), labelled, scores)
 
@@ -526,7 +576,13 @@ def pairs(args) -> None:
 def write_pairs(name: str, version: str, refactorings, labelled, scores) -> None:
     """One rewritten version against the original, per program: the editor's
     choice (name.jsonl, ties dropped) and the version always chosen
-    (name_rule.jsonl)."""
+    (name_rule.jsonl).
+
+    version is the arm paired with "original"; refactorings are appended to
+    the program's own in each row. The original keeps its candidate id, the
+    other side gets the sha256 of its rendered text. Rows have the fields of
+    counterfactual_pairs.pair_row; the editor's choice is the side with the
+    higher mean score over sequences."""
     from harness.registry import build_writer_prompt, load_tasks, load_template
 
     cfg = load_config(Path(EDIT_CONFIG))
@@ -580,7 +636,7 @@ def write_pairs(name: str, version: str, refactorings, labelled, scores) -> None
 
 
 def main() -> None:
-    """Parse the subcommand and run it."""
+    """Parse the command line and run the chosen subcommand."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("prepare")

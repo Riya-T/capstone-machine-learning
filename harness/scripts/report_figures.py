@@ -24,10 +24,16 @@ Writes a PNG and an SVG of each figure to harness/results/figures/:
 Each implicit-reward figure also shows two rankers without training: the
 base model's own log-probability and "the chosen program is the shorter".
 
+This reads the collection store (methods, variance) and the saved
+implicit-reward files; it runs no models or sandboxes. `--only heldout`
+also draws the variance figure, which gives it the eval reliability.
+
 Usage (from harness/, inside WSL; matplotlib is the `plots` extra):
     .venv/bin/python scripts/report_figures.py
     .venv/bin/python scripts/report_figures.py --only methods \
         --writer "DPO, every editing pair=configs/rtx5070_eval_dpo_all.yaml"
+    .venv/bin/python scripts/report_figures.py --only label_noise \
+        --out /tmp/figures --bootstrap 2000
 """
 
 import argparse
@@ -99,7 +105,11 @@ def save(fig, out: Path, name: str) -> None:
 
 def dot(ax, y, est, lo, hi, color, marker="o", text=None, label=None):
     """A point estimate with its 95% interval as a 2px line, and its value
-    to the right of the interval."""
+    to the right of the interval.
+
+    Adds two lines to `ax` (the interval, then the marker, which carries the
+    legend `label`) and, when `text` is given, one annotation.
+    """
     ax.plot([lo, hi], [y, y], color=color, linewidth=2, solid_capstyle="round", zorder=2)
     ax.plot([est], [y], marker=marker, markersize=7.5, color=color, linestyle="none",
             markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=3, label=label)  # fmt: skip
@@ -128,10 +138,17 @@ def share_axis(ax) -> None:
 
 def paired(base_cfg, other_cfg, n, seed):
     """Difference (other minus base) in the main measure and the initial
-    pass rate over the tasks both have trials on, with paired intervals."""
+    pass rate over the tasks both have trials on, with paired intervals.
+
+    Returns {"tasks", "base", "other", "mean", "pass"}: the task count, the
+    two writers' average scores, and (estimate, low, high) of each difference.
+    """
+    # Tasks without finished trials have no score, so they are left out.
     base = {r["task_id"]: r for r in task_results(base_cfg)[0] if r["trials"]}
     other = {r["task_id"]: r for r in task_results(other_cfg)[0] if r["trials"]}
     common = sorted(base.keys() & other.keys())
+    # One (score difference, pass-rate difference) per task; the bootstrap
+    # resamples whole tasks, so both columns share each resample (paired).
     diffs = [(other[t]["mean"] - base[t]["mean"], rate(other[t]) - rate(base[t])) for t in common]
     (lo_m, hi_m), (lo_p, hi_p) = percentile_interval(diffs, n, seed)
     k = len(common)
@@ -145,12 +162,18 @@ def paired(base_cfg, other_cfg, n, seed):
 
 
 def methods_figure(writers, out, n, seed):
-    """Plot paired task differences and initial pass rates for writer methods."""
+    """Plot paired task differences and initial pass rates for writer methods.
+
+    `writers` is a list of (label, config path); each gets one row, the
+    left panel the score difference and the right the pass-rate difference
+    in points. Writes methods.png and .svg to `out`.
+    """
     base_cfg = load_config("configs/rtx5070_eval.yaml")
     rows = [(label, paired(base_cfg, load_config(path), n, seed)) for label, path in writers]
     fig, (left, right) = plt.subplots(
         1, 2, figsize=(10, 0.6 * len(rows) + 1.4), sharey=True, gridspec_kw={"wspace": 0.3}
     )
+    # y counts down, so the first writer is the top row.
     ys = list(range(len(rows)))[::-1]
     seeds_drawn = False
     first = "Estimate and 95% interval (trained writers: seed 42)"
@@ -159,6 +182,8 @@ def methods_figure(writers, out, n, seed):
             label=first if y == ys[0] else None)  # fmt: skip
         est, lo, hi = (100 * v for v in r["pass"])
         dot(right, y, est, lo, hi, BLUE, text=f"{est:+.0f}")
+        # Open marks: the same writer's other training seeds (estimate only),
+        # with a single legend entry for all of them.
         for path in SEEDS.get(label, []):
             s = paired(base_cfg, load_config(path), n, seed)
             for ax, x in ((left, s["mean"][0]), (right, 100 * s["pass"][0])):
@@ -170,8 +195,9 @@ def methods_figure(writers, out, n, seed):
     if seeds_drawn:
         left.legend(loc="upper left", bbox_to_anchor=(0, -0.32), ncol=2, frameon=False)
     for ax in (left, right):
-        ax.axvline(0, color=INK_3, linewidth=1, zorder=1)
+        ax.axvline(0, color=INK_3, linewidth=1, zorder=1)  # no difference from the base writer
         ax.set_ylim(-0.6, len(rows) - 0.4)
+    # Widen both x-axes on the right to leave room for the value labels.
     lo, hi = left.get_xlim()
     left.set_xlim(lo, hi + 0.35 * (hi - lo))
     lo, hi = right.get_xlim()
@@ -188,16 +214,25 @@ def methods_figure(writers, out, n, seed):
 
 
 def components(path):
-    """Return variance shares, program-mean reliability, and task count."""
+    """Return variance shares, program-mean reliability, and task count.
+
+    The shares are (program, program x sequence, trial) and sum to 1.
+    """
     scores = scored_programs(load_config(path))[0]
+    # Per-task sums of squares, pooled over tasks into the three components.
     v = variance_components([variance_sums(p) for p in scores.values()])
     total = v["program"] + v["program x sequence"] + v["trial"]
     shares = [v[k] / total for k in ("program", "program x sequence", "trial")]
+    # Reliability of a program's mean over all its v["s"] sequences x v["r"] reps.
     return shares, reliability(v, v["s"], v["r"]), len(scores)
 
 
 def variance_figure(out):
-    """Plot score-variance components across train, dev, and eval collections."""
+    """Plot score-variance components across train, dev, and eval collections.
+
+    Writes variance.png and .svg to `out` and returns {collection name:
+    reliability of a program's mean}, which the held-out figure needs.
+    """
     rows = [("Train", "configs/rtx5070_train.yaml"), ("Dev", "configs/rtx5070_pc.yaml"),
             ("Eval", "configs/rtx5070_eval.yaml")]  # fmt: skip
     data = [(name, *components(path)) for name, path in rows]
@@ -206,6 +241,7 @@ def variance_figure(out):
     colors = (BLUE, ORANGE, NEUTRAL)
     ys = list(range(len(data)))[::-1]
     for y, (_, shares, rel, _) in zip(ys, data, strict=True):
+        # One stacked bar per collection: the three shares end to end, 0 to 100%.
         left = 0.0
         for i, share in enumerate(shares):
             ax.barh(y, share, left=left, height=0.55, color=colors[i], edgecolor=SURFACE,
@@ -234,12 +270,19 @@ def rows_of(path, set_name):
 
 
 def ranked(rows, name, n, seed):
-    """Share of pairs a ranker orders like their labels, with an interval."""
+    """Share of pairs a ranker orders like their labels, with an interval.
+
+    `name` is "base" (the untrained model's log-probability), "shorter"
+    (fewer tokens wins) or an adapter's column prefix in the implicit-reward
+    file. Returns (estimate, low, high) with a task-bootstrap 95% interval.
+    """
     if name == "base":
         return accuracy_interval(rows, lambda r: r["base_chosen"] > r["base_rejected"], n, seed)
     if name == "shorter":
         return accuracy_interval(rows, lambda r: r["chosen_tokens"] < r["rejected_tokens"], n, seed)
 
+    # An adapter's implicit reward is its log-probability minus the base
+    # model's; the pair is ranked right when the chosen program's is higher.
     def right(r):
         """Whether the adapter's implicit reward ranks this pair correctly."""
         return r[f"{name}_chosen"] - r["base_chosen"] > r[f"{name}_rejected"] - r["base_rejected"]
@@ -267,6 +310,8 @@ def label_noise_figure(out, n, seed):
         ]),
         ("No training", INK_3, "o", [(name, label, noise) for name, label in REFERENCES]),
     ]  # fmt: skip
+    # One row per ranker plus one blank row between consecutive groups,
+    # filled from the top (y = count - 1) down.
     count = sum(len(items) for *_, items in groups) + len(groups) - 1
     fig, ax = plt.subplots(figsize=(8, 0.36 * count + 1.2))
     y, ticks = count - 1, []
@@ -288,7 +333,12 @@ def label_noise_figure(out, n, seed):
 
 
 def heldout_figure(out, n, seed, eval_reliability):
-    """Plot held-out ranking for trained writers and matched-noise controls."""
+    """Plot held-out ranking for trained writers and matched-noise controls.
+
+    Left panel: the Radon pairs labelled by MI; right panel: the editing
+    pairs labelled by the editor, with the noise ceiling at
+    `eval_reliability` as a shaded band. Writes heldout.png and .svg.
+    """
     path = DPO / "implicit_reward_dpoall.jsonl"
     panels = [
         (rows_of(path, "radon_evaltasks.jsonl"), "Radon pairs ({}), labelled by MI"),
@@ -301,10 +351,13 @@ def heldout_figure(out, n, seed, eval_reliability):
         ("dpo3", "DPO on editing outcomes (dpo3, 160 pairs)", ORANGE, "s"),
         ("dpo_all", "DPO on every editing pair (dpo_all, 634)", ORANGE, "s"),
     ] + [(name, label, INK_3, "o") for name, label in REFERENCES]
+    # The ceiling: how often radon_rel18_all's rewards would order the Radon
+    # pairs like MI scores made as noisy as the eval tasks' editing scores.
     programs = load_programs(DPO / "radon_evaltasks.jsonl", path, "radon_rel18_all")
     reliability = round(eval_reliability, 2)
     mean, low, high = ceiling(programs, reliability, 400, 1)  # noise_ceiling.py's defaults
     fig, axes = plt.subplots(1, 2, figsize=(10, 3.4), sharey=True, gridspec_kw={"wspace": 0.12})
+    # The four trained writers, a gap, then the two untrained references.
     ys = [5.5, 4.5, 3.5, 2.5, 1, 0]
     for ax, (rows, heading) in zip(axes, panels, strict=True):
         for y, (name, _, color, marker) in zip(ys, writers, strict=True):
@@ -314,6 +367,7 @@ def heldout_figure(out, n, seed, eval_reliability):
         ax.set_title(heading.format(len(rows)), loc="left", fontsize=9.5, color=INK, pad=16)
         share_axis(ax)
         ax.set_ylim(-0.6, 6.1)
+    # The ceiling's 95% range as a shaded band on the editing-pairs panel.
     axes[1].axvspan(low, high, color=BLUE, alpha=0.12, linewidth=0, zorder=0)
     axes[1].annotate(
         f"what a writer that learned\nthe editing signal as well\nas the 0.18 writer learned MI\n"
@@ -339,12 +393,14 @@ def main() -> None:
     parser.add_argument("--bootstrap", type=int, default=20000)
     parser.add_argument("--seed", type=int, default=20261105)
     args = parser.parse_args()
+    # --writer "label=config" adds rows after the default writers.
     writers = list(WRITERS.items()) + [tuple(w.split("=", 1)) for w in args.writer]
     wanted = set(args.only) or {"methods", "variance", "label_noise", "heldout"}
     args.out.mkdir(parents=True, exist_ok=True)
     style()
     if "methods" in wanted:
         methods_figure(writers, args.out, args.bootstrap, args.seed)
+    # The held-out figure needs the eval reliability, which the variance figure computes.
     if wanted & {"variance", "heldout"}:
         reliabilities = variance_figure(args.out)
     if "label_noise" in wanted:

@@ -1,0 +1,12 @@
+# rtx5070_hist2_eval_hinted_commit.yaml with the second editor, Phi-4
+# (docs/progress_report.md, "Second editor on the commit point"). The
+# writer's samples are the stored ones; only the editor model and its reply
+# settings change, as in rtx5070_hist2_eval_hinted_phi4.yaml.
+extends: rtx5070_hist2_eval_hinted_commit.yaml
+name: rtx5070-hist2-eval-hinted-commit-phi4
+editor:
+  strip_leading_whitespace: true
+  label_single_block: true
+  check_every_reply: true
+  backend:
+    model: phi4-14b-ctx8k

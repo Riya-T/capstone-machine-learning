@@ -220,6 +220,15 @@ def _validated_pair_lines(
     legacy_settings_hash: str | None,
     per_task_cap: int | None,
 ) -> tuple[PairValidation, list[str]]:
+    """Check every row of the preference files; return the summary and the rows.
+
+    All problems are collected before failing: unreadable files, bad JSON,
+    missing fields, duplicate or reversed pairs, missing or mismatched
+    settings hashes, more than one settings hash, a task whose task/prompt
+    version changes, and tasks above `per_task_cap`. Rows without a source
+    block are attributed to `legacy_settings_hash`. Raises DatasetError
+    listing up to MAX_VALIDATION_ERRORS problems.
+    """
     if not files:
         raise DatasetError("give at least one preference JSONL file")
     if per_task_cap is not None and per_task_cap < 1:
@@ -263,7 +272,8 @@ def _validated_pair_lines(
                 "rejected",
             )
             invalid = [
-                key for key in required_strings
+                key
+                for key in required_strings
                 if not isinstance(row.get(key), str) or not row[key].strip()
             ]
             if invalid:
@@ -277,14 +287,14 @@ def _validated_pair_lines(
             if chosen_id == rejected_id:
                 problems.append(f"{location}: chosen_id and rejected_id are identical")
             per_task[task_id] += 1
+            # Order-free key, so the same two programs in the other direction
+            # are caught as a conflict rather than passing as a new pair.
             pair_key = (task_id, *sorted((chosen_id, rejected_id)))
             direction = (chosen_id, rejected_id)
             previous = seen_pairs.get(pair_key)
             if previous is not None:
                 kind = (
-                    "duplicate pair"
-                    if previous[0] == direction
-                    else "conflicting pair direction"
+                    "duplicate pair" if previous[0] == direction else "conflicting pair direction"
                 )
                 problems.append(f"{location}: {kind}; first seen at {previous[1]}")
             else:
@@ -314,15 +324,13 @@ def _validated_pair_lines(
                             problems.append(f"{location}: source.settings must be a JSON object")
                         elif settings_hash(source_settings) != row_hash:
                             problems.append(
-                                f"{location}: source.settings_hash does not match "
-                                "source.settings"
+                                f"{location}: source.settings_hash does not match source.settings"
                             )
 
                     task_version = source.get("task_version")
                     prompt_version = source.get("prompt_version")
                     if not all(
-                        isinstance(value, str) and value
-                        for value in (task_version, prompt_version)
+                        isinstance(value, str) and value for value in (task_version, prompt_version)
                     ):
                         problems.append(
                             f"{location}: source task_version and prompt_version must "
@@ -343,9 +351,7 @@ def _validated_pair_lines(
     if not lines:
         problems.append("no preference pairs found")
     if len(hashes) > 1:
-        problems.append(
-            "incompatible settings_hash values: " + ", ".join(sorted(hashes))
-        )
+        problems.append("incompatible settings_hash values: " + ", ".join(sorted(hashes)))
     if per_task_cap is not None:
         for task_id, count in sorted(per_task.items()):
             if count > per_task_cap:
@@ -372,6 +378,7 @@ def _validated_pair_lines(
 
 
 def _read_manifest(folder: Path) -> dict:
+    """Load a dataset folder's manifest; DatasetError if it has none."""
     path = folder / MANIFEST
     if not path.is_file():
         raise DatasetError(f"{folder.name}: no {MANIFEST}")
@@ -379,6 +386,8 @@ def _read_manifest(folder: Path) -> dict:
 
 
 def _write_atomic(path: Path, content: bytes) -> None:
+    """Write `content` to a hidden sibling file, then rename it over `path`, so
+    readers never see a half-written file."""
     partial = path.with_name(f".{path.name}.partial")
     partial.write_bytes(content)
     os.replace(partial, path)
@@ -471,6 +480,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _add_pair_validation_options(parser) -> None:
+    """Add the --legacy-config and per-task cap options shared by the validate
+    and merge subcommands."""
     parser.add_argument(
         "--legacy-config",
         type=Path,
@@ -486,6 +497,11 @@ def _add_pair_validation_options(parser) -> None:
 
 
 def _pair_validation_options(args, parser) -> tuple[str | None, int | None]:
+    """Turn the parsed options into (legacy settings hash, per-task cap).
+
+    The hash is that of the --legacy-config file's settings (None if not
+    given); the cap is None when disabled. Bad values exit via parser.error.
+    """
     from .config import load_config
 
     legacy_hash = None

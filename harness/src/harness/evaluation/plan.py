@@ -80,6 +80,7 @@ class Prepared:
 
 
 def _hash(value):
+    """SHA-256 hex digest of `value`'s stable JSON text."""
     return hashlib.sha256(json_text(value).encode()).hexdigest()
 
 
@@ -294,6 +295,8 @@ def preview(prepared: Prepared) -> dict:
 
 
 def _job(prepared, index, seed):
+    """The collection config for method `index` at generation seed `seed`, with
+    its own name and store directory."""
     # Separate stores prevent the collector's sample cache from merging generation seeds.
     cfg = prepared.configs[index]
     return dataclasses.replace(
@@ -305,6 +308,8 @@ def _job(prepared, index, seed):
 
 
 def _local_only(cfg):
+    """Raise EvaluationError unless every non-mock backend is a loopback HTTP(S)
+    endpoint without credentials, serving a configured, non-cloud model."""
     # A preview or accidental configuration change must not turn into paid remote inference.
     for backend in (cfg.writer.backend, cfg.editor.backend):
         if backend.kind == "mock":
@@ -325,8 +330,12 @@ def _local_only(cfg):
 
 @contextmanager
 def _controller(root):
+    """Hold an exclusive, non-blocking lock on `root` for the duration of the
+    block, so only one evaluation controller writes there. Raises
+    EvaluationError if another process already holds it."""
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".controller.lock").open("a+b") as stream:
+        # msvcrt locks a byte range, so the file needs at least one byte.
         stream.seek(0, 2)
         if stream.tell() == 0:
             stream.write(b"0")
@@ -356,6 +365,7 @@ def _controller(root):
 
 
 def _complete(dataset):
+    """Whether every trial in an exported dataset has a resolved score."""
     lengths = {
         (task["id"], seq["id"]): len(seq["changes"])
         for task in dataset["tasks"]
@@ -369,10 +379,13 @@ def _complete(dataset):
 
 
 def _write_new(path, value):
+    """Publish `value` as JSON at `path`, never overwriting different content."""
     publish_new(path, json_text(value).encode("utf8"))
 
 
 def _assert_current(prepared):
+    """Prepare the plan again and raise EvaluationError if its inputs or output
+    root no longer match what was prepared."""
     # Source files and prompts can change after preview, so freeze checks also run at execution.
     try:
         current = prepare(prepared.source_path)
@@ -385,6 +398,7 @@ def _assert_current(prepared):
 
 
 def _metadata(path, fields):
+    """Read a JSON metadata file that must be an object holding all of `fields`."""
     value = read_json(path.read_text(encoding="utf8"))
     if not isinstance(value, dict) or not fields <= value.keys():
         raise EvaluationError(f"Malformed evaluation metadata: {path.name}")

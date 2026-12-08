@@ -62,6 +62,9 @@ def read_snapshot(path: Path):
 
 
 def _blob(runs: Path, digest: str) -> dict[str, bytes]:
+    """Load a saved program (path -> file bytes) from the run's blob folder,
+    checking that its content still hashes to `digest`. Any failure to read or
+    decode it raises EvaluationError."""
     if not HASH.fullmatch(digest):
         raise EvaluationError("Invalid saved source hash")
     path = runs / "blobs" / (digest + ".json")

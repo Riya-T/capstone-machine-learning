@@ -227,6 +227,13 @@ def score(
 
 
 def _write_samples(cfg, store: Store, task: Task, prompt: str, keys: Keys, stats) -> None:
+    """Ask the writer for each of the task's samples not yet stored and record them.
+
+    Each sample gets its own seed and (optionally) a design hint, a prune pass
+    and name pruning. A parsed program is stored as a blob; a parse failure is
+    recorded with its reason. Backend errors are logged and counted in `stats`
+    and the sample is left for the next run.
+    """
     pv = prompt_version_of(prompt)
     hints = cfg.writer.design_hints
     for i in range(cfg.writer.samples_per_task):
@@ -296,6 +303,12 @@ def _distinct_programs(
 
 
 def _initial_checks(store, evaluator, task, programs, keys, stats) -> list[str]:
+    """Return the ids among `programs` that pass the task's initial tests.
+
+    A stored check is reused; otherwise the program is run in the sandbox and
+    the result recorded. An infra error is counted and the program skipped (it
+    is checked again next run).
+    """
     passed = []
     for cid in programs:
         check = store.get_initial_check(task.id, task.task_version, cid, keys.sandbox)
@@ -333,6 +346,12 @@ def _run_trial(
     keys: Keys,
     stats: CollectStats,
 ) -> None:
+    """Run one editor trial of `sequence` on program `cid`, resuming where it stopped.
+
+    Each step asks the editor for the change, checks the result in the sandbox
+    and records a checkpoint. The trial stops at the first step that does not
+    succeed; a finished trial returns at once.
+    """
     trial = TrialKey(task.id, task.task_version, cid, sequence.id, rep, keys.editor)
     recorded = store.trial_steps(trial)
     point = resume_point(recorded, len(sequence.steps))

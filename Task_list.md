@@ -193,15 +193,31 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   +0.40) but writes no commit points, even on its own training prompts
   (1 of 128). The commit hint gets undo in 54 of 62 eval trials and 1.83
   changes against the copy hint's 0.73, but only 41 of 160 samples pass.
-  Running: the name control, then hint distillation (progress report,
-  "Commit-pair writer seed 42", "Commit hint", "Hint distillation",
-  "Name control for the commit point").
+  Name control done: renamed `_set_state`, the method keeps 89% of the
+  commit point's gain (−0.07 against `_commit`, −0.18 to +0.03), so it is
+  the structure, not the name. Hint distillation done: fine-tuned on 40
+  of its own commit-point programs, the writer writes none on the eval
+  tasks (0 of 158) and gains nothing (+0.07, −0.02 to +0.16), so the
+  design stays in the prompt. Next: its check on its own prompts, the
+  helper hint, then the same versions and the commit hint edited by Phi-4 (progress report,
+  "Commit-pair writer seed 42", "Commit hint", "Name control", "Hint
+  distillation", "Second editor on the commit point").
+- [ ] **SFT on the editor's chosen programs** — D without its preference
+  term: supervised fine-tuning on the chosen program of each of D's 83
+  pairs (74 of them copy designs), hist2_sft's recipe, compared with the
+  correctness-only writer (primary) and with D. Queued right after hint
+  distillation, seeds 43 and 44 later (progress report, "SFT on the
+  editor's chosen programs").
 - [ ] **Counterfactual writers, seeds 43 and 44** — Running after the
-  commit-point runs.
+  commit-point runs, the commit-pair writer included ("Commit-pair writer
+  seeds 43 and 44").
 - [x] **Plots** — `scripts/report_figures.py` draws the five methods, the
   variance split, the label-noise control and the held-out editing pairs
   into `harness/results/figures/` (PNG and SVG).
-- [ ] **Reproduction instructions** — README commands to rerun every result.
+- [x] **Reproduction instructions** — README "User guide" walks one
+  experiment from collection to comparison; every config and script header
+  has its usage, and `harness/docs/units.md` lists every module and script
+  with its tests.
 - [x] **CI** — Run the CPU tests automatically on GitHub
   (`.github/workflows/tests.yml`).
 - [ ] **Release the adapters** — Publish the trained writer's adapters.

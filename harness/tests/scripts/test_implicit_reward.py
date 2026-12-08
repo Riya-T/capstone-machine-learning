@@ -17,6 +17,4 @@ def test_accuracy_interval_is_seeded_and_resamples_complete_task_groups():
 
     assert estimate == 2 / 3
     assert (low, high) == (0.0, 1.0)
-    assert (low, high) == accuracy_interval(
-        rows, lambda row: row["correct"], 100, 4
-    )[1:]
+    assert (low, high) == accuracy_interval(rows, lambda row: row["correct"], 100, 4)[1:]
