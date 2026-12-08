@@ -2185,6 +2185,363 @@ programs that pass goes with it.
   - **Scripts:** `nesting_probe.py observe` and `--kind
     nesting|privacy|inline`, `undo_designs.py`.
 
+### Counterfactual pairs (2026-12-06, planned before the run)
+
+- **Why.** Every editing pair so far compares two different programs, so
+  its label mixes the design with everything else that differs, and with
+  the editor's luck (95% of a trial's variance on the original testbed).
+  The history-suite gains needed our worked example, and the example the
+  editor's model wrote gave none (finding 41). The inline probe showed that
+  editing one program in one respect, with the same seed for both versions,
+  gives a clean answer (0 → 10 of 26). Here that becomes training data.
+- **Programs.** The base writer's passing programs on the 16 train tasks,
+  drawn without our example: the plain-prompt samples of the three train
+  collections (D's, f16, f32) and every sample of the found-design
+  collection (`rtx5070_hist_train_reflect.yaml`, plain or with the
+  editor-written hint). Duplicates count once. Up to 6 per task, in a fixed
+  shuffle (seed 20261206), taken round robin over tasks.
+- **Rewrite.** Two standard refactorings that keep the behaviour, applied
+  by code (`scripts/counterfactual_pairs.py`): Inline Method (each
+  statement of a public method that calls another state-changing method is
+  replaced by that method's code, as in the inline probe) and then
+  Encapsulate Field (a leading underscore on every state attribute, as in
+  the privacy probe), each where it applies. Programs that nest but cannot
+  be inlined, and programs neither applies to, are left out. The rewritten
+  version must pass the initial checks.
+- **Labels.** The editor of D's train collection (14B, 5 turns) edits both
+  versions on both sequences of the task, with the same seed for both
+  versions of a sequence. A version's score is the mean over the two
+  sequences of the changes done before the first failure. The version with
+  the higher score is chosen; a tie gives no pair. So the editor decides
+  which way each pair goes, and a refactoring that does not matter gives
+  pairs either way. Labelling stops after 10 hours or when all programs
+  are done; programs started are finished.
+- **What we knew before.** Both refactorings were picked after §"Why the
+  trained writer's copy programs edit worse", which looked at eval
+  programs. The programs, labels and training use train tasks only, and
+  nothing is tuned. So the eval measures whether this kind of pair teaches
+  the writer the property, not whether the pipeline would find the
+  refactorings blind.
+- **Training.** D's recipe unchanged (DPO+NLL weight 1, lr 3e-5, 3 epochs),
+  pairs with the plain prompt: `hist2_cf`, seeds 42, 43 and 44. Seed 42's
+  dev samples are drawn and reported, not a gate.
+- **Ablation, after the three seeds.** The same programs paired by the rule
+  alone, the rewritten version always chosen (`hist2_cf_rule`), same
+  recipe and seeds. It asks whether the editor's labels add anything to
+  the refactorings.
+- **Comparisons, fixed now** (paired task bootstrap, pooled over seeds with
+  `hist2_seed_pool.py`):
+  1. Counterfactual writer − base writer, on programs that pass. (primary)
+  2. The same per writer sample.
+  3. Counterfactual writer − D (same seeds), on programs that pass.
+  4. Counterfactual writer − prompted writer, on programs that pass and
+     per writer sample.
+  5. Counterfactual writer − rule-paired writer (same seeds), on programs
+     that pass.
+
+  Reported alongside: the labels themselves (rewritten − original on train
+  programs, sign test), pass rates, and the share of eval trials on
+  programs that are neither nested nor public (`reflect_mechanism.py`'s
+  table). If 1 excludes 0 the method works without a worked example; if 3
+  does, it beats training with ours; if 4 does on programs that pass, it
+  beats our example given at eval time.
+
+### Counterfactual labels (2026-12-06)
+
+- **The labels.** All 85 programs were labelled (11:01 to 20:49): 39
+  inlined and made private, 46 made private. Rewritten − original, changes
+  before the first failure per sequence: +0.01 (95% over 16 tasks −0.06 to
+  +0.08). 10 programs did better rewritten and 9 better original; 66 tied;
+  exact sign test p = 1. Undo worked, when reached, in 2 of 152 original
+  trials and 5 of 151 rewritten ones. That leaves 19 counterfactual pairs
+  (10 choosing the rewritten version) and 85 rule pairs.
+- **Why they tie (post hoc).** On the train tasks the editor's undo almost
+  never works on the base writer's plain programs, whatever their nesting
+  or privacy. In D's three train collections it worked in 3 of 197 trials
+  of plain-prompt programs, against 50 of 219 for programs written after
+  our worked example (mean score 0.36 against 0.73;
+  `scripts/train_undo_by_hint.py`). The two refactorings
+  give the plain programs the eval programs' good properties, and undo
+  still fails, most often `each_undo_goes_one_call_further_back`. So on
+  the train tasks what lets undo work is not nesting or privacy.
+- **A guess that failed (post hoc).** The worked example keeps all state in
+  one attribute. Among the eval programs that are not nested, those with
+  one state attribute get undo less often than those with several, within
+  writer and task (−0.17, −0.33 to −0.01, 18 cells of trained writers;
+  `scripts/state_container_observe.py`, run with the old eval task files).
+- **Order changed, no comparison changed.** As most labels tie, the
+  rule-paired writer (the more informative arm) runs seed by seed with the
+  counterfactual one instead of after all three seeds.
+
+### Copy-on-write counterfactual (2026-12-06, planned before the run)
+
+- **Why.** The split above (50 of 219 against 3 of 197) compares different
+  programs. Here the same programs get the worked example's design by a
+  mechanical rewrite, so the editor's labels say whether that design itself
+  makes undo work, program by program. The design is our example's, so
+  this does not test whether the pipeline finds a design. It tests two
+  things: whether copy-on-write causes the editor's success on the same
+  program, and whether matched pairs (one program, two designs) teach the
+  design better than D's pairs of different programs.
+- **Rewrite** (`scripts/copy_counterfactual.py`, `cow_variant`), on the
+  rewritten version of each of the 85 programs (already not nested, state
+  private). Every state attribute set in `__init__` becomes a key of one
+  dict, `self._state`. Every public state-changing method starts with
+  `new = copy.deepcopy(self._state)`, reads and changes only `new`, and
+  stores `self._state = new` before each return and at its end, so a call
+  that raises changes nothing. Private helpers get the state as an
+  argument; other methods read `self._state`. Programs it cannot rewrite
+  safely are left out with the reason. The copy version must pass the
+  initial checks. A dry run rewrites 82 of the 85 (3 call a public method
+  inside a changing one).
+- **Labels.** The same editor and seeds as the original and rewritten
+  versions' trials (the seed depends on the program and the sequence
+  only), both sequences; those trials are reused. Labelling stops after 8
+  hours.
+- **Label comparisons, fixed now** (mean score per program, bootstrap over
+  tasks, exact sign test):
+  - L1. Copy − original. (primary for the design)
+  - L2. Copy − rewritten: copy-on-write alone, given not nested and
+    private.
+  - Undo success when reached, per version.
+- **Training, if L1 gives at least 20 pairs.** Matched pairs `hist2_cow`:
+  copy version against the original, the editor deciding, ties dropped.
+  D's recipe unchanged, seeds 42, 43, 44, plain prompt.
+- **Eval comparisons, fixed now** (paired task bootstrap, pooled over
+  seeds):
+  1. Copy-pair writer − base, on programs that pass. (primary)
+  2. The same per writer sample.
+  3. Copy-pair writer − D (same seeds), on programs that pass: matched
+     pairs against D's pairs of different programs, same design.
+  4. Copy-pair writer − prompted writer, on programs that pass and per
+     sample.
+  5. Copy-pair writer − rule-paired writer of the counterfactual pairs
+     (same seeds), on programs that pass.
+
+  Reported alongside: pass rates, the eval design classes and the
+  mechanism table. If time is left after all nine writers: the copy
+  version always chosen (`hist2_cow_rule`), seed 42.
+- **Order.** After the counterfactual writer's seed 42: the copy labels,
+  then the rule-paired writer and the copy-pair writer at seed 42, then
+  seeds 43 and 44 of all three.
+
+### Counterfactual writer seed 42, and the copy versions (2026-12-07)
+
+- **Seed 42.** The 19 counterfactual pairs moved the writer very little
+  (8 steps, final reward margin 0.02). On the eval tasks it writes like the
+  base writer: 89 of 89 passing programs are plain (base 92 of 92; D at
+  seed 42 writes 29 of 60 as snapshots). Changes done before the first
+  failure, on programs that pass: 0.32 against the base's 0.31 (+0.01,
+  −0.04 to +0.06) and against D's 0.55 (−0.23, −0.36 to −0.10). Pass rate
+  63% (base 64%, D 42%). The pooled comparisons wait for seeds 43 and 44.
+- **Copy versions.** 80 of the 85 programs got a copy version that passes
+  the initial checks: 3 call a public method inside a changing one (as the
+  dry run found) and 2 more copy versions fail the initial checks. All 16
+  train tasks but `tool_crib` keep at least 2 programs. Labelling started
+  at 01:32.
+
+### Copy-on-write labels (2026-12-07)
+
+- **All 80 labelled** (01:32 to 04:56). Same programs, same editor seeds,
+  mean changes before the first failure per sequence:
+
+  | Version | Mean score | Undo works, when reached |
+  |---|---:|---:|
+  | original | 0.40 | 2 of 142 |
+  | inlined and private | 0.41 | 5 of 141 |
+  | copy-on-write | 0.66 | 25 of 155 |
+
+  - L1, copy − original: **+0.26** (95% over 15 tasks +0.11 to +0.43);
+    30 programs better as copies, 4 better as originals, 46 tied; exact
+    sign test p < 0.0001.
+  - L2, copy − rewritten: +0.25 (+0.10 to +0.42); 28 against 5,
+    p = 0.0001.
+- **What it means.** On the train tasks, the copy-on-write design itself
+  makes undo work, program by program; not nesting and private state do
+  not (rewritten − original +0.01). It is the first test in this project
+  where changing only a program's design, with the editor's luck held
+  fixed, moves the editor's success. It also explains the 3 of 197 against
+  50 of 219 split above.
+- **What still fails (post hoc).** On copy versions the most failed undo
+  test is `test_failed_calls_are_not_recorded` (in 80 trials); on
+  originals it is `test_each_undo_goes_one_call_further_back`. Reading the
+  editor's answers on copy versions (232 cached answers that keep the
+  design and have an undo method; they include later changes' answers)
+  shows why. The design leaves the editor one choice, where to save, and
+  it mostly chooses the top of the method. Of the 1,293 public methods in
+  those answers that work on a copy, 810 (63%) save before a check that
+  can raise, so failed calls are recorded; 214 (17%) save after
+  `self._state = new`, so they record the new state; 258 (20%) save after
+  the checks and before the store, the one place that works; 11 do not
+  save (`commit_counterfactual.py report`, the save table).
+- **Pairs.** 34 matched pairs (30 choosing the copy version, 4 the
+  original); 46 ties dropped. At least 20, so the copy-pair writer is
+  trained as planned, after the rule-paired writer's seed 42. The rule
+  pairs (`hist2_cow_rule`, copy always chosen) number 80.
+
+### Commit-point counterfactual (2026-12-07, planned before the run)
+
+- **Why.** The save table above suggests what still fails on copy
+  versions: the editor must choose where to save, and in 80% of methods
+  it chooses a place that does not work. One more mechanical rewrite gives
+  the state a single place where it is stored, reached only by calls that
+  passed their checks. If the editor saves there, failed calls are never
+  recorded and the old state is what gets saved. The idea comes from
+  reading these programs' copy answers (post hoc); the new trials are new
+  data, on train tasks only.
+- **Rewrite** (`scripts/commit_counterfactual.py`, `commit_variant`), on
+  each copy version: a private method `_commit(self, new)` whose body is
+  `self._state = new`, placed after `__init__`, and every
+  `self._state = new` of a public method replaced by `self._commit(new)`.
+  Nothing else changes, and the program behaves the same. The commit
+  version must pass the initial checks. A dry run rewrites all 80.
+- **Labels.** The same editor and seeds as the other three versions, both
+  sequences, up to 8 hours.
+- **Comparisons, fixed now** (mean score per program, bootstrap over
+  tasks, exact sign test):
+  - L3. Commit − copy. (primary)
+  - L4. Commit − original.
+  - Undo success when reached, per version, and the save table for the
+    commit versions' answers.
+
+  If L3's interval is above 0, a single commit point is a second design
+  property, beyond copy-on-write, that the editor's success depends on,
+  and it can be stated without naming undo ("store the state in one
+  method, called last"). No writer is trained on these labels in this run.
+- **Order.** After the seed-42 round (rule-paired and copy-pair writers),
+  before seeds 43 and 44. The order changes no comparison.
+
+### Rule-paired writer seed 42 (2026-12-07)
+
+- The 85 rule pairs (rewritten version always chosen) moved the writer far
+  more than the 19 editor-decided ones (32 steps, final reward margin 3.3
+  against 0.02), but not toward anything the editor rewards. On the eval
+  tasks, on programs that pass: 0.30 against the base's 0.31 (−0.01,
+  −0.08 to +0.07) and D's 0.55 (−0.25, −0.44 to −0.07). It passes the
+  initial checks less often (40% against 64%; −24 points, −42 to −6). All
+  58 passing programs are plain. One pair was longer than 3,200 tokens,
+  so the length check was raised to 4,096, as the run script allows.
+
+### Copy-pair writer seed 42, and the mechanism line (2026-12-07)
+
+- **Copy-pair writer.** The 34 matched pairs (30 choosing the copy
+  version) moved it little: 13 steps, final reward margin 0.24, reward
+  accuracy 0.5 on the last batch. None of its 81 passing eval programs is
+  a copy design (D at seed 42: 29 of 60). On programs that pass: 0.35
+  against the base's 0.31 (C1, +0.04, −0.03 to +0.11), against D's 0.55
+  (C3, −0.21, −0.38 to −0.05), against the prompted writer's 0.88 (C4,
+  −0.53, −0.73 to −0.32), and against the rule-paired writer of the
+  counterfactual programs (C5, +0.04, −0.02 to +0.12). Per writer sample
+  against the base: +0.01 (−0.05 to +0.07). Pass rate 56% (base 64%).
+  Seeds 43 and 44 follow. So far, matched pairs whose chosen side is a
+  mechanical rewrite do not teach the design that D's pairs of the
+  writer's own programs taught.
+- **The rule-paired writer is far off the mechanism line** (post hoc,
+  `reflect_mechanism.py`). It learned the property its pairs reward: 65%
+  of its eval trials are on programs that are not nested and keep all
+  state private (base 0%; first-round writers 31% to 54%, second-round
+  53% to 64%). The line over the 17
+  earlier writers predicts 0.75 for that share; it scores 0.32, and undo
+  works in 2 of 80 trials that reach it. With the three new writers the
+  correlation over 20 writers drops from 0.86 to 0.76. So on the eval
+  tasks too, not nesting and private state went with success in the
+  earlier writers without causing it, as the train-task labels above
+  showed. Those writers' good programs had something else, which the
+  copy-on-write labels point to.
+
+### Copy rule-pair writer (2026-12-07, planned before the run)
+
+- The plan above runs it if time is left after the nine writers; it is
+  now queued after them, with the comparisons fixed here. D's recipe,
+  seed 42, on the 80 copy rule pairs (`hist2_cow_rule`: each program's
+  copy version always chosen over its original, whatever the editor did).
+  It asks whether more matched pairs of the copy design, 80 against 34,
+  teach the writer the design.
+- **Comparisons** (paired task bootstrap, `hist2_seed_pool.py`):
+  - R1. Copy rule-pair writer − base, on programs that pass (primary)
+    and per writer sample.
+  - R2. − copy-pair writer, seed 42.
+  - R3. − D, seed 42.
+
+  Reported alongside: the eval design classes (how many passing programs
+  are copy designs) and the mechanism table.
+
+### Commit-point labels (2026-12-07)
+
+- **All 80 labelled** (13:38 to 17:30), the same editor and seeds as the
+  other three versions:
+
+  | Version | Mean score | Undo works, when reached |
+  |---|---:|---:|
+  | original | 0.40 | 2 of 142 |
+  | inlined and private | 0.41 | 5 of 141 |
+  | copy-on-write | 0.66 | 25 of 155 |
+  | copy-on-write, one commit point | **1.38** | **121 of 156** |
+
+  - L3, commit − copy (primary): **+0.72** (95% over 15 tasks +0.53 to
+    +0.89); 59 programs better with the commit point, 4 better without,
+    17 tied; exact sign test p < 0.0001.
+  - L4, commit − original: **+0.98** (+0.79 to +1.13); 68 against 1,
+    11 tied.
+- **Where the editor saves** (the save table, planned for the commit
+  versions). Of 2,162 public methods that work on a copy, in 388 cached
+  answers on commit versions, 1,965 (91%) save after the checks and before
+  the store, the place that works (copy versions: 20%); 160 (7%) save
+  before a check that raises (copy: 63%); 36 (2%) after the store (copy:
+  17%).
+- **What it means.** Adding one three-line private method, which changes
+  nothing about what the program does, takes undo from working in 16% of
+  the trials that reach it to 78%, on the same programs with the editor's
+  luck held fixed. The commit point gives the editor one place to put the
+  save, and that place is the right one. So the editor's success depends on
+  two design properties, each stated without naming undo: the state is
+  changed on a copy (copy-on-write), and it is stored in one method, called
+  last (a commit point). Neither is what the earlier writers' good
+  programs were marked by (not nested, private state).
+- Figure: `harness/results/figures/counterfactual_versions.png`
+  (`scripts/counterfactual_figure.py`).
+
+### Commit-pair writer and commit hint (2026-12-07, planned before the run)
+
+- **Why.** The labels above find the design that causes the editor's
+  success on train tasks. Two questions follow, one per run:
+  1. Does the design help on the eval tasks, in programs the writer wrote
+     itself? The **commit hint**: the base writer with the prompted
+     control's worked copy example, changed only so the copy is stored by
+     `self._commit(new)` through a three-line private method
+     (`configs/rtx5070_hist2_eval_hinted_commit.yaml`). No training.
+  2. Can D's recipe teach it? The **commit-pair writer**: D's recipe
+     (DPO+NLL, weight 1, lr 3e-5, 3 epochs), seed 42, on the 69 commit
+     pairs (`hist2_commit`, `commit_counterfactual.py pairs`: each
+     program's commit version against its original, by the editor's
+     scores; 68 choose the commit version, 1 the original, 11 ties
+     dropped). Train tasks only. The copy pairs (34) did not teach their
+     design (none of the copy-pair writer's 81 passing eval programs is
+     copy-on-write); these pairs are twice as many and each carries the
+     design that works.
+- **Comparisons, fixed now** (`hist2_seed_pool.py`, paired task bootstrap,
+  on programs that pass and per writer sample):
+  - K1. Commit-pair writer − base. (primary for the writer)
+  - K2. − D, seed 42.
+  - K3. − copy-pair writer, seed 42.
+  - H1. Commit hint − copy hint (the prompted control). (primary for the
+    hint)
+  - H2. Commit hint − base.
+
+  Reported alongside: each writer's passing eval programs by design
+  (`commit_counterfactual.py designs`: commit point, copy-on-write, other;
+  checked on the four versions, 80 of 80 each classified as built). Before
+  this run: base 0 of 92 copy-on-write, D 0 of 60, copy-pair writer 0 of
+  81, prompted 31 of 31 (all copy-on-write, none with a commit point).
+  If the commit-pair writer's commit-point share stays near 0, D's recipe
+  on mechanical pairs does not move the writer to the design, whatever
+  K1 says. If H1 is above 0, the commit point also helps on new tasks.
+- **Order.** The commit-pair writer, then the commit hint, then seeds 43
+  and 44 of the three earlier writers, then the copy rule-pair writer. The
+  seed-43 counterfactual writer, in training when this was set, is stopped
+  and trained again from the start later (same seed and data). The order
+  changes no comparison.
+
 ## Findings so far
 
 1. **No method changes how far the editor gets.** The five methods are
@@ -2581,6 +2938,7 @@ programs that pass goes with it.
 | Every preference pair | `harness/data/`: `train-v1` (the training pairs of dpo3 and the baselines), `pairs-karin-v1` (every collection's pairs, one file per config), `label-noise-v1` (the label-noise control), `editing-all-v1` (every editing pair), `history-v1` (every history-suite training file); see `harness/data/README.md` |
 | Why some programs take undo and others don't | `harness/results/undo_mechanism.md`; `scripts/nesting_probe.py` (observational split; nesting, privacy and inline probes) and `scripts/undo_designs.py` (the editor's undo designs); variants, trials and edited programs in `harness/results/nesting_probe/`, `privacy_probe/` and `inline_probe/` |
 | A design the pipeline finds itself | `harness/results/hist2_reflect.md`; `scripts/reflect_example.py` (the hint and dev gate), `scripts/reflect_mechanism.py`; prompt, answers, hint and per-seed reports in `harness/results/reflect/`; pairs `harness/data/history-v1/hist2_dpo_reflect.jsonl` |
+| One program, several designs (counterfactual labels) | `scripts/counterfactual_pairs.py` (inlined and private), `scripts/copy_counterfactual.py` (copy-on-write), `scripts/commit_counterfactual.py` (one commit point; also the save table, the commit pairs and the design check `designs`); every version, manifest and trial in `harness/results/counterfactual/` (its README); figure `harness/results/figures/counterfactual_versions.png` (`scripts/counterfactual_figure.py`); `scripts/train_undo_by_hint.py`, `scripts/state_container_observe.py` (post hoc); pairs `harness/data/history-v1/hist2_cf*`, `hist2_cow*`, `hist2_commit*`; configs `rtx5070_hist2_*_hist2_cf*.yaml`, `_hist2_cow*.yaml`, `_hist2_commit.yaml`, `_hinted_commit.yaml` |
 | Task documentation and every task fix | `harness/tasks/FAMILIES.md` |
 | Decisions that differ from the proposal | README, "Changes from the proposal" |
 | Training, export and baselines | README, "DPO training", "Serving the trained writer", "Static-ranking baseline", "Correctness-only baseline" |

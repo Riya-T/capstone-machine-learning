@@ -90,6 +90,66 @@
       "git_commit": "69b4f7af0d0cc5f671ee563ade39cef973e57744",
       "git_dirty": true,
       "created": "2026-12-04T01:41:54Z"
+    },
+    {
+      "name": "hist2_cf.jsonl",
+      "sha256": "76425ac2e9d70d3fe3ddc990fbfc158310be5df15ac35d194e5aaf923f754c54",
+      "bytes": 259515,
+      "rows": 19,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_cf.jsonl runs/rtx5070_pc/dpo/hist2_cf_rule.jsonl runs/rtx5070_pc/dpo/hist2_cow.jsonl runs/rtx5070_pc/dpo/hist2_cow_rule.jsonl runs/rtx5070_pc/dpo/hist2_commit.jsonl runs/rtx5070_pc/dpo/hist2_commit_rule.jsonl",
+      "git_commit": "7ee51dc7d599dc81d05ad085d2b93af814fe4eb7",
+      "git_dirty": true,
+      "created": "2026-12-08T01:41:32Z"
+    },
+    {
+      "name": "hist2_cf_rule.jsonl",
+      "sha256": "24c97399a70ad2ed57252f5fe21a9542d558d4518450a61d425d39b7b8233921",
+      "bytes": 1132206,
+      "rows": 85,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_cf.jsonl runs/rtx5070_pc/dpo/hist2_cf_rule.jsonl runs/rtx5070_pc/dpo/hist2_cow.jsonl runs/rtx5070_pc/dpo/hist2_cow_rule.jsonl runs/rtx5070_pc/dpo/hist2_commit.jsonl runs/rtx5070_pc/dpo/hist2_commit_rule.jsonl",
+      "git_commit": "7ee51dc7d599dc81d05ad085d2b93af814fe4eb7",
+      "git_dirty": true,
+      "created": "2026-12-08T01:41:32Z"
+    },
+    {
+      "name": "hist2_cow.jsonl",
+      "sha256": "d7a0469e9c11286bd69b33fbdd60c167caca923653450f5068ad54efabf1a938",
+      "bytes": 483305,
+      "rows": 34,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_cf.jsonl runs/rtx5070_pc/dpo/hist2_cf_rule.jsonl runs/rtx5070_pc/dpo/hist2_cow.jsonl runs/rtx5070_pc/dpo/hist2_cow_rule.jsonl runs/rtx5070_pc/dpo/hist2_commit.jsonl runs/rtx5070_pc/dpo/hist2_commit_rule.jsonl",
+      "git_commit": "7ee51dc7d599dc81d05ad085d2b93af814fe4eb7",
+      "git_dirty": true,
+      "created": "2026-12-08T01:41:32Z"
+    },
+    {
+      "name": "hist2_cow_rule.jsonl",
+      "sha256": "13e8f8457b45967e6888adf55f3569dcae2d7e407b6eb03d37f01a6f7d84664d",
+      "bytes": 1119168,
+      "rows": 80,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_cf.jsonl runs/rtx5070_pc/dpo/hist2_cf_rule.jsonl runs/rtx5070_pc/dpo/hist2_cow.jsonl runs/rtx5070_pc/dpo/hist2_cow_rule.jsonl runs/rtx5070_pc/dpo/hist2_commit.jsonl runs/rtx5070_pc/dpo/hist2_commit_rule.jsonl",
+      "git_commit": "7ee51dc7d599dc81d05ad085d2b93af814fe4eb7",
+      "git_dirty": true,
+      "created": "2026-12-08T01:41:32Z"
+    },
+    {
+      "name": "hist2_commit.jsonl",
+      "sha256": "c09263b360a759686be023970525ab2d7c986fce7b3d1e91fc31578eda444ffa",
+      "bytes": 976238,
+      "rows": 69,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_cf.jsonl runs/rtx5070_pc/dpo/hist2_cf_rule.jsonl runs/rtx5070_pc/dpo/hist2_cow.jsonl runs/rtx5070_pc/dpo/hist2_cow_rule.jsonl runs/rtx5070_pc/dpo/hist2_commit.jsonl runs/rtx5070_pc/dpo/hist2_commit_rule.jsonl",
+      "git_commit": "7ee51dc7d599dc81d05ad085d2b93af814fe4eb7",
+      "git_dirty": true,
+      "created": "2026-12-08T01:41:32Z"
+    },
+    {
+      "name": "hist2_commit_rule.jsonl",
+      "sha256": "966e8817c081c690616ffad3b9ec66bd43ed14daa05d57f0720970b4d9d28044",
+      "bytes": 1125259,
+      "rows": 80,
+      "command": "python src/harness/datasets.py add history-v1 runs/rtx5070_pc/dpo/hist2_cf.jsonl runs/rtx5070_pc/dpo/hist2_cf_rule.jsonl runs/rtx5070_pc/dpo/hist2_cow.jsonl runs/rtx5070_pc/dpo/hist2_cow_rule.jsonl runs/rtx5070_pc/dpo/hist2_commit.jsonl runs/rtx5070_pc/dpo/hist2_commit_rule.jsonl",
+      "git_commit": "7ee51dc7d599dc81d05ad085d2b93af814fe4eb7",
+      "git_dirty": true,
+      "created": "2026-12-08T01:41:32Z"
     }
   ]
 }

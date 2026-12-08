@@ -1,0 +1,74 @@
+class FolderError(Exception):
+    pass
+
+
+class FolderTree:
+    def __init__(self):
+        self.tree = {"root": {"parent": None, "subfolders": [], "files": []}}
+        self.folder_order = ["root"]
+
+    def add_folder(self, name: str, parent: str) -> None:
+        if name in self.tree:
+            raise FolderError(f"Folder '{name}' already exists")
+        if parent not in self.tree:
+            raise KeyError(f"Folder '{parent}' does not exist")
+        self.tree[name] = {"parent": parent, "subfolders": [], "files": []}
+        self.folder_order.append(name)
+        self.tree[parent]["subfolders"].append(name)
+
+    def add_file(self, folder: str, file: str) -> None:
+        if folder not in self.tree:
+            raise KeyError(f"Folder '{folder}' does not exist")
+        if file in self.tree[folder]["files"]:
+            raise ValueError(f"File '{file}' already exists in folder '{folder}'")
+        self.tree[folder]["files"].append(file)
+
+    def remove_file(self, file: str) -> None:
+        found = False
+        for folder in self.folder_order:
+            if file in self.tree[folder]["files"]:
+                self.tree[folder]["files"].remove(file)
+                found = True
+                break
+        if not found:
+            raise KeyError(f"File '{file}' does not exist")
+
+    def move_folder(self, name: str, new_parent: str) -> None:
+        if name == "root":
+            raise ValueError(f"Cannot move folder '{name}'")
+        if new_parent == name:
+            raise ValueError(f"Cannot move folder '{name}' into itself")
+        if name not in self.tree:
+            raise KeyError(f"Folder '{name}' does not exist")
+        if new_parent not in self.tree:
+            raise KeyError(f"Folder '{new_parent}' does not exist")
+        parent = self.tree[name]["parent"]
+        self.tree[name]["parent"] = new_parent
+        self.tree[parent]["subfolders"].remove(name)
+        self.tree[new_parent]["subfolders"].append(name)
+
+    def delete_folder(self, name: str) -> None:
+        if name == "root":
+            raise ValueError(f"Cannot delete folder '{name}'")
+        if name not in self.tree:
+            raise KeyError(f"Folder '{name}' does not exist")
+        if self.tree[name]["subfolders"]:
+            raise ValueError(f"Cannot delete folder '{name}' with subfolders")
+        parent = self.tree[name]["parent"]
+        self.tree[parent]["subfolders"].remove(name)
+        del self.tree[name]
+
+    def get_files(self, folder: str) -> list[str]:
+        if folder not in self.tree:
+            raise KeyError(f"Folder '{folder}' does not exist")
+        return self.tree[folder]["files"]
+
+    def get_subfolders(self, folder: str) -> list[str]:
+        if folder not in self.tree:
+            raise KeyError(f"Folder '{folder}' does not exist")
+        return self.tree[folder]["subfolders"]
+
+    def get_parent(self, folder: str) -> str | None:
+        if folder not in self.tree:
+            raise KeyError(f"Folder '{folder}' does not exist")
+        return self.tree[folder]["parent"]

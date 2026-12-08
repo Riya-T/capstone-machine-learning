@@ -1,0 +1,78 @@
+import copy
+class TrailError(Exception):
+    pass
+
+
+class TrailMap:
+    def __init__(self):
+        self._state = {}
+        self._state["huts"] = {}
+        self._state["hut_order"] = []
+
+    def _commit(self, new):
+        self._state = new
+
+    def add_hut(self, name: str) -> None:
+        new = copy.deepcopy(self._state)
+        if name in new["huts"]:
+            raise TrailError(f"Hut '{name}' already exists.")
+        new["huts"][name] = []
+        new["hut_order"].append(name)
+        self._commit(new)
+
+    def add_trail(self, hut_a: str, hut_b: str) -> None:
+        new = copy.deepcopy(self._state)
+        if hut_a == hut_b:
+            raise ValueError(f"Cannot add trail between the same hut: '{hut_a}'.")
+        if hut_a not in new["huts"] or hut_b not in new["huts"]:
+            raise KeyError(f"One or both huts '{hut_a}' and '{hut_b}' are not in use.")
+        if hut_b in new["huts"][hut_a]:
+            raise TrailError(f"Trails between '{hut_a}' and '{hut_b}' already exist.")
+        new["huts"][hut_a].append(hut_b)
+        new["huts"][hut_b].append(hut_a)
+        self._commit(new)
+
+    def remove_trail(self, hut_a: str, hut_b: str) -> None:
+        new = copy.deepcopy(self._state)
+        if hut_a not in new["huts"] or hut_b not in new["huts"]:
+            raise KeyError(f"One or both huts '{hut_a}' and '{hut_b}' are not in use.")
+        if hut_b not in new["huts"][hut_a]:
+            raise TrailError(f"No trail between '{hut_a}' and '{hut_b}'.")
+        new["huts"][hut_a].remove(hut_b)
+        new["huts"][hut_b].remove(hut_a)
+        self._commit(new)
+
+    def close_hut(self, hut: str) -> int:
+        new = copy.deepcopy(self._state)
+        if hut not in new["huts"]:
+            raise KeyError(f"Hut '{hut}' is not in use.")
+        trails_count = len(new["huts"][hut])
+        for neighbor in new["huts"][hut]:
+            new["huts"][neighbor].remove(hut)
+        del new["huts"][hut]
+        new["hut_order"].remove(hut)
+        self._commit(new)
+        return trails_count
+
+    def merge_huts(self, hut: str, into_hut: str) -> None:
+        new = copy.deepcopy(self._state)
+        if hut == into_hut:
+            raise ValueError(f"Cannot merge hut with itself: '{hut}'.")
+        if hut not in new["huts"] or into_hut not in new["huts"]:
+            raise KeyError(f"One or both huts '{hut}' and '{into_hut}' are not in use.")
+        for neighbor in new["huts"][hut]:
+            if neighbor != into_hut:
+                new["huts"][neighbor].remove(hut)
+                new["huts"][neighbor].append(into_hut)
+                new["huts"][into_hut].append(neighbor)
+        del new["huts"][hut]
+        new["hut_order"].remove(hut)
+        self._commit(new)
+
+    def get_huts(self) -> list[str]:
+        return self._state["hut_order"]
+
+    def get_neighbors(self, hut: str) -> list[str]:
+        if hut not in self._state["huts"]:
+            raise KeyError(f"Hut '{hut}' is not in use.")
+        return list(self._state["huts"][hut])

@@ -267,6 +267,18 @@ The three-collection writers trained on `hist2_dpo.jsonl`,
 `hist2_dpo_f16.jsonl` and `hist2_dpo_f32.jsonl` joined (319 pairs); the
 correctness-pair writers on those plus the three `hist2_corr` files (439).
 
+Matched pairs (final report §7.10, added 2026-12-07): both sides are the
+same program, a plain-prompt train program of the original writer, in two
+versions rewritten by code to behave the same; the editor did both with the
+same seed. In each `_rule` file the rewritten version is always chosen; in
+the others the editor's scores decide and ties are dropped.
+
+| File | Rows | What it is |
+|---|---:|---|
+| `hist2_cf.jsonl`, `hist2_cf_rule.jsonl` | 19, 85 | inlined and state private against the original (`scripts/counterfactual_pairs.py`) |
+| `hist2_cow.jsonl`, `hist2_cow_rule.jsonl` | 34, 80 | copy-on-write against the original (`scripts/copy_counterfactual.py`) |
+| `hist2_commit.jsonl`, `hist2_commit_rule.jsonl` | 69, 80 | copy-on-write with one commit point against the original (`scripts/commit_counterfactual.py`) |
+
 ## The rules
 
 - **Files are never replaced.** Writing different content under a name a

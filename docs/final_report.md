@@ -1194,6 +1194,98 @@ into the samples, and here it did not create one. §7.8 names a target that
 could be stated without undo (each public method doing its own work), but
 it took probes on eval programs to find it.
 
+### 7.10 One program, four designs
+
+Every preference pair so far compares two different programs. Its label
+mixes the design with everything else that differs between them, and with
+the editor's luck. Here we hold the program and the luck fixed. We take
+the original writer's passing programs on the train tasks, drawn without
+our worked example, and rewrite each one mechanically, one design property
+at a time, so that it still passes its checks and behaves the same. The
+editor then does both change sequences on every version, with the same
+seed for every version of a sequence (`scripts/counterfactual_pairs.py`,
+`copy_counterfactual.py`, `commit_counterfactual.py`). Each comparison was
+fixed before its run. All of this uses train tasks only.
+
+The four versions, each built from the one before:
+
+1. **Original**: the writer's program.
+2. **Inlined, state private**: two standard refactorings, Inline Method
+   (a public method that calls another state-changing method gets that
+   method's code instead) and Encapsulate Field (an underscore on every
+   state attribute). These give the program the two properties that went
+   with success in §7.8.
+3. **Copy-on-write**: all state in one dict, `self._state`; every public
+   changing method starts with `new = copy.deepcopy(self._state)`, works
+   only on `new`, and stores `self._state = new` last. This is the design
+   of our worked example.
+4. **One commit point**: a three-line private method,
+   `def _commit(self, new): self._state = new`, and every store replaced
+   by a call to it. Nothing else changes.
+
+80 of 85 programs, on 15 of the 16 train tasks, got all four versions.
+
+| Version | Mean changes before the first failure | Undo works, when reached | − original (95% over tasks) | Sign test |
+|---|---|---|---|---|
+| Original | 0.40 | 2 of 142 (1%) | | |
+| Inlined, state private | 0.41 | 5 of 141 (4%) | +0.01 (−0.06 to +0.08) | 10 to 9, p = 1 |
+| Copy-on-write | 0.66 | 25 of 155 (16%) | +0.26 (+0.11 to +0.43) | 30 to 4, p < 0.0001 |
+| One commit point | **1.38** | **121 of 156 (78%)** | **+0.98 (+0.79 to +1.13)** | 68 to 1, p < 0.0001 |
+
+The commit point against copy-on-write alone, the comparison fixed as
+primary before its run, is +0.72 (+0.53 to +0.89; 59 programs to 4).
+
+![The same programs in four versions](../harness/results/figures/counterfactual_versions.png)
+
+**The properties §7.8 found are markers, not causes.** Inlining and
+private state do nothing on these programs. Copy-on-write helps, and on
+the same program and seed, so the design itself makes the difference.
+
+**What the commit point changes.** We read the editor's cached answers on
+the copy and commit versions and asked, for each public method that works
+on a copy, where the answer saves the state for undo:
+
+| Version | Methods | Before a check that can raise | After the checks, before the store | After the store |
+|---|---|---|---|---|
+| Copy-on-write | 1,293 | 63% | 20% | 17% |
+| One commit point | 2,162 | 7% | **91%** | 2% |
+
+Only the middle place works: before the checks, calls that fail are
+recorded; after the store, the new state is saved instead of the old one.
+With copy-on-write alone the editor must choose, and it mostly chooses the
+top of the method. With a commit point it puts the save in the one place
+where the state is stored, and that is the right place. The copy table was
+read after the copy labels, and the commit rewrite designed from it; the
+commit labels and their table were planned before their run.
+
+So the editor's success at adding undo depends on two properties, and each
+can be stated without naming undo: the state is changed on a copy, and it
+is stored in one method, called last. A writer that wrote this way would
+get a 14B editor to add undo to three quarters of its programs; the
+original writer gets 1 in 70.
+
+**Training on these programs (seed 42 so far).** D's recipe, on pairs of
+the same program's versions:
+
+| Writer | Pairs | Its passing eval programs | − original writer, programs that pass |
+|---|---|---|---|
+| Counterfactual: inlined and private against original, the editor deciding | 19 | all plain | +0.01 (−0.04 to +0.06) |
+| Rule-paired: inlined and private always chosen | 85 | 65% of trials not nested and private (original 0%) | −0.01 (−0.08 to +0.07) |
+| Copy pairs: copy-on-write against original, the editor deciding | 34 | none copy-on-write | +0.04 (−0.03 to +0.11) |
+
+The rule-paired writer learned the markers its pairs reward, and its
+programs edit no better. Over the 17 writers of §7.8, the share of such
+programs predicted a writer's score (correlation 0.86); with the rule-paired
+writer the prediction is 0.75 and the score 0.32, and over 20 writers the
+correlation falls to 0.76. The copy pairs did not teach the copy design at
+all. So far, matched pairs whose chosen side is a mechanical rewrite move
+the writer toward what the pairs make easy to see (an underscore), not
+toward the design the editor needs. Seeds 43 and 44 of these writers, a
+writer trained on the commit pairs (69, of which 68 choose the commit
+version), and the original writer prompted with a commit-point version of
+our example are running, with their comparisons fixed beforehand
+(`docs/progress_report.md`, "Commit-pair writer and commit hint").
+
 ## 8. Discussion
 
 **What the results say.** On the original testbed, preferences from

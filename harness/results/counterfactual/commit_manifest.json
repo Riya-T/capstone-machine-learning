@@ -1,0 +1,1567 @@
+{
+ "arms": [
+  "original",
+  "rewritten",
+  "copy",
+  "commit"
+ ],
+ "seed": 20261206,
+ "programs": [
+  {
+   "task": "aquarium_tanks",
+   "candidate": "29addc119983edcff6721b6fc066f0e05e31410a187ba9e0b2b38a445f29b462",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "aquarium.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "blood_fridges",
+   "candidate": "b5bd1b40efa03029c4fead9e1a802647d2153ca63bcd8b4f474fa448dd828b1e",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "blood_bank.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "bus_routes",
+   "candidate": "25e2c81cf65301490011dd6764468bc80d2b6ebb94b963def144a9cbced3dae8",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "network.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "cargo_holds",
+   "candidate": "2f58c9a7df3a2e378be5aa720a646760a0c2c7b9d150e4e85fde43216908f068",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "ship.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "ferry_decks",
+   "candidate": "81aaf783d41260d5ded5e9ccf87f5d2a5c69d5415483eb4dd3c679150047058b",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "ferry.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "folder_tree",
+   "candidate": "29760b6cd3568e9348619847fee83da30204d79ea876d5e497000115a8b7443e",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "folders.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "garden_beds",
+   "candidate": "f537a4fc21bc72b07f543d0cf190d68c6c0402579b9081acfbb6033b645b4168",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "garden.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "herb_drying",
+   "candidate": "8247b2827e338deb80b5e24877dd6927590cf1f57807694f032d4250388197d0",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "drying.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "mail_bins",
+   "candidate": "be12a7d2a646f12c8ca185b96e7b1a764f486e01bdc3b196f3abf4a91cb0774b",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "sorting.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "quiz_rounds",
+   "candidate": "29c1dd1d565026aa704fca8c9b1dfb7f4b0556ce1a943a6405b525ece768e120",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "quiz.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "relay_teams",
+   "candidate": "06781f3cf70962f093bf65f73249412377c7b031572b7a06d9a463b23c5e3cc8",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "relay.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "seating_chart",
+   "candidate": "913e3f88af8f8fdf0dd3828ec8e34a4e4cd846678851f3104e4e89ab219600cd",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "seating.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "trail_huts",
+   "candidate": "6a8d0bd51f3f21ab6de1c12d68767c183441ba893bedae8bae1a04a0e4b8a58b",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "trails.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "wine_cellar",
+   "candidate": "9fd9a62d8028521dc84ed69c884e41f3b4946ff2ba00b250903523c898694407",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "cellar.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "aquarium_tanks",
+   "candidate": "ddd51651b556898aa3ef3412743ec565425fa8f27274d2c5a5ff16e354899991",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "aquarium.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "blood_fridges",
+   "candidate": "9e27c750df8fe3d4a835b0bb5c01cb095761f0d06c12d996f8ce6bddcfbeb7c8",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "blood_bank.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "bus_routes",
+   "candidate": "6ac008dc11e4298005d7e87449a399764ca7c393a8eca511c7d8002b46c03516",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "network.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "cargo_holds",
+   "candidate": "0838da89f0d119af2db6c3709201809c610468aac05d4865fdb4eace985c9701",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "ship.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "ferry_decks",
+   "candidate": "be6e6f4cfc071c061b24ba863708cc56b965f5f2f37e64ed88c337bae0e1129d",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "ferry.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "folder_tree",
+   "candidate": "fa8350964ba07ac850a306a0e7eb99bbd9b65ed96892e25c67f53b13153b756d",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "folders.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "garden_beds",
+   "candidate": "3f10eb37fa7d50833f8ec63d29409ffec1352b3dd7e8eea66da3c91a96c95f18",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "garden.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "herb_drying",
+   "candidate": "de444d8d5a2dca706d8defe76687f21dbc585e26372bf2b2a5d9d9826e07bbba",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "drying.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "mail_bins",
+   "candidate": "80776a4818f545181ad66a6bfe104e5e47dc07ed77f62c4f24fd19e7be021a0d",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "sorting.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "relay_teams",
+   "candidate": "5b0de2b405ef45ff325e0f316767d2d168c3eb79f330b70f1abe7dabe50c67ae",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "relay.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "seating_chart",
+   "candidate": "a4ec103be97166a1734739f0e3cede0822f371765e06a0e7834669d48b6140bf",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "seating.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "study_groups",
+   "candidate": "a4f5d6a0b9abd4aea094da8031446c2451ec18698e3c9b6b646ecdd8c8fd5a53",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "groups.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "trail_huts",
+   "candidate": "5094a39ccf2d6278bd0f328c3d1a5e8b209e2382c0e2b4165de2f7338ccebea5",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "trails.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "wine_cellar",
+   "candidate": "70605d0ed86642ae1b71cdd92b09c729da34967917d475bfde2a1cf941c937b3",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "cellar.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "aquarium_tanks",
+   "candidate": "c2e7c0f7c96883e7b0e0cda3608510cd2d83f33b22641e3cd90077500a5d0524",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "aquarium.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "blood_fridges",
+   "candidate": "b614f828b88870ea895b70a4bfb97ee2cdc5ddbc497a1e30c47b84a4bad9c669",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "blood_bank.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "bus_routes",
+   "candidate": "15c0a88149e246669ab4b23c994ee21c2dd517e301822f04529e6ed737c66640",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "network.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "cargo_holds",
+   "candidate": "57673221ca6ab22ca219bf850226a5c85f5200636dd2a6b71ced3f72200fc04b",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "ship.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "ferry_decks",
+   "candidate": "c24d23f5ad513797b39c4deb7ec828ef4893ce21ee99f7c3d27b1df696d93d19",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "ferry.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "folder_tree",
+   "candidate": "cedef496d4d59606e012ac5ec8903763faebc04874a63be55154f277597fa6d0",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "folders.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "garden_beds",
+   "candidate": "2a30728f614e55d1a3ec9996f3a7ff4ac2d2eb219fcd16d7798240f6bb7820d6",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "garden.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "herb_drying",
+   "candidate": "2e90500eedaec8bab945d08332e8336cff6d29ecea02fa713b1c08564e542e5e",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "drying.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "mail_bins",
+   "candidate": "b085235737e5d3770c03744efd224a71ab74249114d5301e1bfb84989c337fd6",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "sorting.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "quiz_rounds",
+   "candidate": "33020414fa571e069f2d6cea36cde512522ab2b490fbe805a177f8234afd279a",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "quiz.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "relay_teams",
+   "candidate": "0dba1eaa22bbc8c3026c50c21da13c2a4f717825883d1db9181beebb905fa682",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "relay.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "study_groups",
+   "candidate": "19b453c4a49f24096ef6d4fa1b53c7c822fdad81ad2257ae66043b48a359ec7f",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "groups.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "trail_huts",
+   "candidate": "e84ae22f3e8cb7db7f0e972bff60efee02cc5208b2eb163132b0dd0287ad8b60",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "trails.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "wine_cellar",
+   "candidate": "51114307d0721257f1ec626e63f1685909d4471265b24ba32d54b2ca447a4d2b",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "cellar.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "aquarium_tanks",
+   "candidate": "d1bd695100757d477311b170a461577411594a959e0ee70cdedab31bac29f0a4",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "aquarium.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "blood_fridges",
+   "candidate": "1110cb74def09c0af43cb51f65d4f03575029e7d89477d4d26c6620d3c35dd04",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "blood_bank.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "bus_routes",
+   "candidate": "7d62d187274ff3c0022917b083e807593b6b33ba22d1d6b980d2bca2ea59d05f",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "network.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "cargo_holds",
+   "candidate": "bd63ba1fceab15de85aa4118a11ebff8c4a6ea49d517f21602cd3fcf990ac17c",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "ship.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "ferry_decks",
+   "candidate": "3f4f9289f53cfabf407355d7e8f0ae08a03c413eb505b4fcfbbd2916718393d5",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "ferry.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "folder_tree",
+   "candidate": "79e05f1750199bce590723db58e2e2fde577dea878e7fb64203ba0a70d8c7a45",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "folders.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "garden_beds",
+   "candidate": "a78fcbb5709ff8b3837a0a6945fc0722381eb3518f943ba5834c9acb961be92f",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "garden.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "herb_drying",
+   "candidate": "260563e9b64ecea15615d7beefac4f83a29d93913444101dce843175e5b1e367",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "drying.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "mail_bins",
+   "candidate": "f36dd5b7794a792cc13af5ae13656e22bfa49839fb754f701ba096d42f211b8f",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "sorting.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "relay_teams",
+   "candidate": "2fcbbeeba0946eed9e6dbe150ff91edcb17c63ce22dfc644651954bf19f1af01",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "relay.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "study_groups",
+   "candidate": "53d0646c20ab65369b67f23fd52f689efec77ff8d6b3ffbccee11d45d1d01af7",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "groups.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "trail_huts",
+   "candidate": "fbe82e023a636fb17656c23fbe323cd46cc2fa539fb752bd431d461b6346b068",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "trails.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "wine_cellar",
+   "candidate": "600232953e0ddaa928ef96900277548ad77fae7627d807455be3fcdee90bf5ac",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "cellar.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "aquarium_tanks",
+   "candidate": "4c1dc812e1d1547620b5dc778c185d5d400218fe81233dc473ca76034eaa4206",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "aquarium.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "blood_fridges",
+   "candidate": "3cbc56a833d5d66a7472faca4a07d19f3eb005f35dab017b2f95f5be587d4d67",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "blood_bank.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "bus_routes",
+   "candidate": "69bcffa26780242121e0d6ab0b8ce5097510f5e85f0c461a3c60fd4bdf1eb4b1",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "network.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "cargo_holds",
+   "candidate": "6691d08178002ff274a6d0e26425fd285a5ded30a602f510258bcb5cfca05033",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "ship.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "ferry_decks",
+   "candidate": "a89fd651c10b286f62b3cc6e108174c12fe1d6141aac968c9e5638c9c550ee7d",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "ferry.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "folder_tree",
+   "candidate": "957545ed5e0beac79c5cf991fb5c848e1437351cf254c00fe6deea867ba99b1e",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "folders.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "garden_beds",
+   "candidate": "cf324d43e5d225861b5529ea8027865c12e3ecd1e0556ca1d9694f5598a186b8",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "garden.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "herb_drying",
+   "candidate": "0611fc7af9d840b57c9c8bd145d31631b6122244737a45c8905c5cbf5ce08f45",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "drying.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "mail_bins",
+   "candidate": "b348e882e43fbf483980672fdd498138c9fc90ae7f0a45a8ce7937585a6d2835",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "sorting.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "relay_teams",
+   "candidate": "7c83e64ac973115f44e00676a3a599886e7ed9bc67f455d12daa471db4cc1b5d",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "relay.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "study_groups",
+   "candidate": "6a964c3af8b2433372324658da590bfa47d2f38d342a2e7a0ea6086b70d73937",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "groups.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "trail_huts",
+   "candidate": "4c6997b8467f21f3494c0cc1f6181a318c193e2111d1f7c0a9657d5bdb1fe03a",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "trails.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "wine_cellar",
+   "candidate": "642f8f04ee6a986d8806762a4b4ad5327b209f66e32db2446eca6e30f5f6b620",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "cellar.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "aquarium_tanks",
+   "candidate": "a260ba3674bb0537c6eea8c86f1195fadfb69a641675a9eb662ff2bf54963490",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "aquarium.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "blood_fridges",
+   "candidate": "63ba1affe37939f186ec5084410dd556767c118aeb22986cee9c0b6fb2ddc653",
+   "config": "rtx5070_hist_train_hints2_f32.yaml",
+   "file": "blood_bank.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "bus_routes",
+   "candidate": "19cab62603f99b7d30a5e67e3921a2bfd6cbffd01d1d0902f35684738174c283",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "network.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "cargo_holds",
+   "candidate": "fdfbb86158572602a6eb07cb31fafdb6cda61d93f93efa299f3257a18038d1b5",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "ship.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "ferry_decks",
+   "candidate": "8eddb3d26ba8e7091a53ed7d040de5177fbfdf04da2569d5726311bd63093746",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "ferry.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "folder_tree",
+   "candidate": "1855099798ba84d7854af43158188eed50808dcfac367e63f97e3802316b7635",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "folders.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "garden_beds",
+   "candidate": "9ffd1a43f06e8ccfe0559fc53135eb42f63be3e20c8ca1f0af586f5a72fb141f",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "garden.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "herb_drying",
+   "candidate": "09aa3f67f91e8fb18d0445d6a4d6117c29d4a88e66893ca87e17454268e4bad0",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "drying.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "mail_bins",
+   "candidate": "c5b552705d92592b37696e47820955d79a344baa2022838d7befad0f84595e6a",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "sorting.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "relay_teams",
+   "candidate": "ac4d7102165aa992e66bd4aa81e07614e8154d6f1560f5ff493c4d99a8a99357",
+   "config": "rtx5070_hist_train_hints2.yaml",
+   "file": "relay.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "study_groups",
+   "candidate": "a635551c414c67aa6fe3d9345f8595f4826b1fdf749ce95a4c36e42ad86747f5",
+   "config": "rtx5070_hist_train_hints2_f16.yaml",
+   "file": "groups.py",
+   "refactorings": [
+    "private"
+   ],
+   "original": {
+    "nested": false,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  },
+  {
+   "task": "wine_cellar",
+   "candidate": "eeb8f6a9e2860e819318211a4819032633264b668849aacbde6ff648753bd364",
+   "config": "rtx5070_hist_train_reflect.yaml",
+   "file": "cellar.py",
+   "refactorings": [
+    "inline",
+    "private"
+   ],
+   "original": {
+    "nested": true,
+    "private": false,
+    "copy": "plain"
+   },
+   "rewritten": {
+    "nested": false,
+    "private": true,
+    "copy": "plain"
+   }
+  }
+ ]
+}

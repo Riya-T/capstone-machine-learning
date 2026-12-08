@@ -1,0 +1,108 @@
+import copy
+class BloodBankError(Exception):
+    pass
+
+
+class NotEnoughUnits(BloodBankError):
+    pass
+
+
+class BloodBank:
+    def __init__(self):
+        self._state = {}
+        self._state["fridges"] = {}
+
+    def add_fridge(self, name: str) -> None:
+        new = copy.deepcopy(self._state)
+        if name in new["fridges"]:
+            raise BloodBankError(f"Fridge '{name}' already exists")
+        new["fridges"][name] = {}
+        self._state = new
+
+    def store(self, fridge: str, blood_type: str, count: int) -> None:
+        new = copy.deepcopy(self._state)
+        if count <= 0:
+            raise ValueError("Count must be greater than 0")
+        if fridge not in new["fridges"]:
+            raise KeyError(f"Fridge '{fridge}' not found")
+        if blood_type not in new["fridges"][fridge]:
+            new["fridges"][fridge][blood_type] = 0
+        new["fridges"][fridge][blood_type] += count
+        self._state = new
+
+    def take(self, fridge: str, blood_type: str, count: int) -> None:
+        new = copy.deepcopy(self._state)
+        if count <= 0:
+            raise ValueError("Count must be greater than 0")
+        if fridge not in new["fridges"]:
+            raise KeyError(f"Fridge '{fridge}' not found")
+        if blood_type not in new["fridges"][fridge] or new["fridges"][fridge][blood_type] < count:
+            raise NotEnoughUnits(f"Not enough units of blood type '{blood_type}' in fridge '{fridge}'")
+        new["fridges"][fridge][blood_type] -= count
+        self._state = new
+
+    def transfer_all(self, from_fridge: str, to_fridge: str) -> int:
+        new = copy.deepcopy(self._state)
+        if from_fridge == to_fridge:
+            raise ValueError("Cannot transfer to the same fridge")
+        if from_fridge not in new["fridges"] or to_fridge not in new["fridges"]:
+            raise KeyError(f"Fridge '{from_fridge}' or '{to_fridge}' not found")
+        moved_units = 0
+        for blood_type, count in list(new["fridges"][from_fridge].items()):
+            if count <= 0:
+                raise ValueError('Count must be greater than 0')
+            if from_fridge not in new["fridges"]:
+                raise KeyError(f"Fridge '{from_fridge}' not found")
+            if blood_type not in new["fridges"][from_fridge] or new["fridges"][from_fridge][blood_type] < count:
+                raise NotEnoughUnits(f"Not enough units of blood type '{blood_type}' in fridge '{from_fridge}'")
+            new["fridges"][from_fridge][blood_type] -= count
+            if count <= 0:
+                raise ValueError('Count must be greater than 0')
+            if to_fridge not in new["fridges"]:
+                raise KeyError(f"Fridge '{to_fridge}' not found")
+            if blood_type not in new["fridges"][to_fridge]:
+                new["fridges"][to_fridge][blood_type] = 0
+            new["fridges"][to_fridge][blood_type] += count
+            moved_units += count
+        self._state = new
+        return moved_units
+
+    def retire_fridge(self, name: str, into: str) -> int:
+        new = copy.deepcopy(self._state)
+        if name == into:
+            raise ValueError("Cannot retire into the same fridge")
+        if name not in new["fridges"] or into not in new["fridges"]:
+            raise KeyError(f"Fridge '{name}' or '{into}' not found")
+        moved_units = 0
+        for blood_type, count in list(new["fridges"][name].items()):
+            if count <= 0:
+                raise ValueError('Count must be greater than 0')
+            if name not in new["fridges"]:
+                raise KeyError(f"Fridge '{name}' not found")
+            if blood_type not in new["fridges"][name] or new["fridges"][name][blood_type] < count:
+                raise NotEnoughUnits(f"Not enough units of blood type '{blood_type}' in fridge '{name}'")
+            new["fridges"][name][blood_type] -= count
+            if count <= 0:
+                raise ValueError('Count must be greater than 0')
+            if into not in new["fridges"]:
+                raise KeyError(f"Fridge '{into}' not found")
+            if blood_type not in new["fridges"][into]:
+                new["fridges"][into][blood_type] = 0
+            new["fridges"][into][blood_type] += count
+            moved_units += count
+        del new["fridges"][name]
+        self._state = new
+        return moved_units
+
+    def get_units(self, fridge: str, blood_type: str) -> int:
+        if fridge not in self._state["fridges"]:
+            raise KeyError(f"Fridge '{fridge}' not found")
+        return self._state["fridges"][fridge].get(blood_type, 0)
+
+    def get_blood_types(self, fridge: str) -> list[str]:
+        if fridge not in self._state["fridges"]:
+            raise KeyError(f"Fridge '{fridge}' not found")
+        return sorted(self._state["fridges"][fridge].keys())
+
+    def get_fridges(self) -> list[str]:
+        return list(self._state["fridges"].keys())

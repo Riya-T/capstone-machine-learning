@@ -1,0 +1,8 @@
+# The writer trained by D's recipe on the copy-on-write rule pairs (copy version always
+# chosen; scripts/copy_counterfactual.py), docs/progress_report.md, "Copy-on-write
+# counterfactual" and "Copy rule-pair writer".
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-cow-rule
+writer:
+  backend:
+    model: writer-hist2_cow_rule-ctx8k

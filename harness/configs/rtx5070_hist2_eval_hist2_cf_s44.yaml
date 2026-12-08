@@ -1,0 +1,7 @@
+# The writer trained by D's recipe on counterfactual pairs (scripts/counterfactual_pairs.py),
+# docs/progress_report.md, "Counterfactual pairs".
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-cf-s44
+writer:
+  backend:
+    model: writer-hist2_cf_s44-ctx8k

@@ -1,0 +1,93 @@
+import copy
+class FerryError(Exception):
+    pass
+
+
+class Ferry:
+    def __init__(self):
+        self._state = {}
+        self._state["decks"] = {}
+        self._state["vehicles"] = {}
+
+    def _commit(self, new):
+        self._state = new
+
+    def add_deck(self, name: str) -> None:
+        new = copy.deepcopy(self._state)
+        if name in new["decks"]:
+            raise FerryError(f"Deck '{name}' already exists")
+        new["decks"][name] = []
+        self._commit(new)
+
+    def board(self, vehicle: str, deck: str) -> None:
+        new = copy.deepcopy(self._state)
+        if vehicle in new["vehicles"]:
+            raise FerryError(f"Vehicle '{vehicle}' is already aboard")
+        if deck not in new["decks"]:
+            raise KeyError(f"Deck '{deck}' does not exist")
+        new["decks"][deck].append(vehicle)
+        new["vehicles"][vehicle] = deck
+        self._commit(new)
+
+    def leave(self, vehicle: str) -> None:
+        new = copy.deepcopy(self._state)
+        if vehicle not in new["vehicles"]:
+            raise KeyError(f"Vehicle '{vehicle}' is not aboard")
+        deck = new["vehicles"][vehicle]
+        new["decks"][deck].remove(vehicle)
+        del new["vehicles"][vehicle]
+        self._commit(new)
+
+    def move_vehicle(self, vehicle: str, deck: str) -> None:
+        new = copy.deepcopy(self._state)
+        if vehicle not in new["vehicles"]:
+            raise KeyError(f"Vehicle '{vehicle}' is not aboard")
+        if deck not in new["decks"]:
+            raise KeyError(f"Deck '{deck}' does not exist")
+        if new["vehicles"][vehicle] == deck:
+            raise ValueError(f"Vehicle '{vehicle}' is already on deck '{deck}'")
+        from_deck = new["vehicles"][vehicle]
+        new["decks"][from_deck].remove(vehicle)
+        new["decks"][deck].append(vehicle)
+        new["vehicles"][vehicle] = deck
+        self._commit(new)
+
+    def move_deck(self, from_deck: str, to_deck: str) -> int:
+        new = copy.deepcopy(self._state)
+        if from_deck not in new["decks"]:
+            raise KeyError(f"Deck '{from_deck}' does not exist")
+        if to_deck not in new["decks"]:
+            raise KeyError(f"Deck '{to_deck}' does not exist")
+        if from_deck == to_deck:
+            raise ValueError(f"Cannot move deck '{from_deck}' to itself")
+        if not new["decks"][from_deck]:
+            self._commit(new)
+            return 0
+        moved_count = len(new["decks"][from_deck])
+        new["decks"][to_deck].extend(new["decks"][from_deck])
+        new["decks"][from_deck].clear()
+        for vehicle in new["decks"][to_deck]:
+            new["vehicles"][vehicle] = to_deck
+        self._commit(new)
+        return moved_count
+
+    def unload_deck(self, deck: str) -> list[str]:
+        new = copy.deepcopy(self._state)
+        if deck not in new["decks"]:
+            raise KeyError(f"Deck '{deck}' does not exist")
+        vehicles = new["decks"][deck][:]
+        new["decks"][deck].clear()
+        for vehicle in vehicles:
+            del new["vehicles"][vehicle]
+        self._commit(new)
+        return vehicles
+
+    def get_vehicles(self, deck: str) -> list[str]:
+        if deck not in self._state["decks"]:
+            raise KeyError(f"Deck '{deck}' does not exist")
+        return self._state["decks"][deck].copy()
+
+    def get_deck_of(self, vehicle: str) -> str:
+        if vehicle not in self._state["vehicles"]:
+            raise KeyError(f"Vehicle '{vehicle}' is not aboard")
+        return self._state["vehicles"][vehicle]

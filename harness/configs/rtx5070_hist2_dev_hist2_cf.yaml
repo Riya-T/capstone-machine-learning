@@ -1,0 +1,7 @@
+# The counterfactual-pairs writer, seed 42: dev samples up to the initial checks,
+# docs/progress_report.md, "Counterfactual pairs".
+extends: rtx5070_hist2_dev.yaml
+name: rtx5070-hist2-dev-hist2-cf
+writer:
+  backend:
+    model: writer-hist2_cf-ctx8k

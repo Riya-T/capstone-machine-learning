@@ -1,0 +1,8 @@
+# The writer trained by D's recipe on the commit-point pairs (scripts/commit_counterfactual.py
+# pairs: the commit version against the original, by the editor's scores, 69 pairs),
+# docs/progress_report.md, "Commit-pair writer and commit hint".
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-commit
+writer:
+  backend:
+    model: writer-hist2_commit-ctx8k

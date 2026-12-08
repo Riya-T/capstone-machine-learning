@@ -1,13 +1,20 @@
-"""Per-writer mechanism numbers (undo_mechanism.md section 1) for the
-found-design writers, and the share-score line of the 17 earlier writers
-used to predict their mean scores. Run from harness/scripts with the old
-task files checked out."""
+"""Per-writer mechanism numbers (undo_mechanism.md section 1) for new
+writers, by default the found-design ones, and the share-score line of the
+17 earlier writers used to predict their mean scores. Run from
+harness/scripts with the old task files checked out:
+
+    PYTHONPATH=. ../.venv/bin/python reflect_mechanism.py [eval-config suffix ...]"""
 
 import math
+import sys
 
 from nesting_probe import WRITERS, mean, trial_rows
 
-FOUND = ["_hist2_rpo_d_reflect", "_hist2_rpo_d_reflect_s43", "_hist2_rpo_d_reflect_s44"]
+FOUND = sys.argv[1:] or [
+    "_hist2_rpo_d_reflect",
+    "_hist2_rpo_d_reflect_s43",
+    "_hist2_rpo_d_reflect_s44",
+]
 
 
 def share(sel):
@@ -48,10 +55,10 @@ for nest in (False, True):
         sel = [r for r in found if r[3] == nest and r[6] is private]
         if sel:
             undo = [r[4] for r in sel if r[4] is not None]
+            state = "all private" if private else "some public"
             print(
-                f"| found | {'yes' if nest else 'no'} | "
-                f"{'all private' if private else 'some public'} "
-                f"| {len(sel)} | {sum(undo)} of {len(undo)} | {mean([r[5] for r in sel]):.2f} |"
+                f"| found | {'yes' if nest else 'no'} | {state} | {len(sel)} "
+                f"| {sum(undo)} of {len(undo)} | {mean([r[5] for r in sel]):.2f} |"
             )
 print()
 

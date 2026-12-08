@@ -1,0 +1,72 @@
+class GardenError(Exception):
+    pass
+
+
+class NotEnoughPlants(GardenError):
+    pass
+
+
+class Garden:
+    def __init__(self):
+        self.beds = {}
+
+    def add_bed(self, name: str) -> None:
+        if name in self.beds:
+            raise GardenError(f"Bed '{name}' already exists")
+        self.beds[name] = {}
+
+    def plant(self, bed: str, species: str, count: int) -> None:
+        if count <= 0:
+            raise ValueError("Count must be greater than 0")
+        if bed not in self.beds:
+            raise KeyError(f"Bed '{bed}' does not exist")
+        if species not in self.beds[bed]:
+            self.beds[bed][species] = 0
+        self.beds[bed][species] += count
+
+    def pull(self, bed: str, species: str, count: int) -> None:
+        if bed not in self.beds:
+            raise KeyError(f"Bed '{bed}' does not exist")
+        if species not in self.beds[bed]:
+            raise NotEnoughPlants(f"No plants of species '{species}' in bed '{bed}'")
+        if self.beds[bed][species] < count:
+            raise NotEnoughPlants(f"Not enough plants of species '{species}' in bed '{bed}'")
+        self.beds[bed][species] -= count
+
+    def transplant_all(self, from_bed: str, to_bed: str) -> int:
+        if from_bed not in self.beds or to_bed not in self.beds:
+            raise KeyError(f"One or both beds '{from_bed}' and '{to_bed}' do not exist")
+        if from_bed == to_bed:
+            raise ValueError("Cannot transplant from and to the same bed")
+        moved_count = 0
+        for species, count in list(self.beds[from_bed].items()):
+            moved_count += count
+            self.pull(from_bed, species, count)
+            self.plant(to_bed, species, count)
+        return moved_count
+
+    def clear_bed(self, name: str, into: str) -> int:
+        if name not in self.beds or into not in self.beds:
+            raise KeyError(f"One or both beds '{name}' and '{into}' do not exist")
+        if name == into:
+            raise ValueError("Cannot clear and move to the same bed")
+        moved_count = 0
+        for species, count in list(self.beds[name].items()):
+            moved_count += count
+            self.pull(name, species, count)
+            self.plant(into, species, count)
+        del self.beds[name]
+        return moved_count
+
+    def get_count(self, bed: str, species: str) -> int:
+        if bed not in self.beds:
+            raise KeyError(f"Bed '{bed}' does not exist")
+        return self.beds[bed].get(species, 0)
+
+    def get_species(self, bed: str) -> list[str]:
+        if bed not in self.beds:
+            raise KeyError(f"Bed '{bed}' does not exist")
+        return sorted(species for species in self.beds[bed] if self.beds[bed][species] > 0)
+
+    def get_beds(self) -> list[str]:
+        return list(self.beds.keys())

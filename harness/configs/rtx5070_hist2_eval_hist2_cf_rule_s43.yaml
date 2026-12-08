@@ -1,0 +1,7 @@
+# The writer trained by D's recipe on the same programs paired by the rule alone, the rewritten version always chosen,
+# docs/progress_report.md, "Counterfactual pairs".
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-cf-rule-s43
+writer:
+  backend:
+    model: writer-hist2_cf_rule_s43-ctx8k

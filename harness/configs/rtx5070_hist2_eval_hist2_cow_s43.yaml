@@ -1,0 +1,7 @@
+# The writer trained by D's recipe on matched copy-on-write pairs (scripts/copy_counterfactual.py),
+# docs/progress_report.md, "Copy-on-write counterfactual".
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-cow-s43
+writer:
+  backend:
+    model: writer-hist2_cow_s43-ctx8k
