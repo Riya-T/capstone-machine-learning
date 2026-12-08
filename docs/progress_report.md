@@ -2498,6 +2498,13 @@ programs that pass goes with it.
   changed on a copy (copy-on-write), and it is stored in one method, called
   last (a commit point). Neither is what the earlier writers' good
   programs were marked by (not nested, private state).
+- **What still fails (post hoc).** Undo fails in 35 of the 156 commit
+  trials that reach it: 16 run out of turns, 18 fail new tests, 1 breaks
+  old ones. The most failed test is an edge case the commit point does not
+  settle, that a call that moves nothing still counts as a call
+  (`test_undo_of_a_transfer_all_that_moved_nothing`, 9 trials). Two tasks
+  hold most failures: `study_groups` (0 of 10) and `blood_fridges` (3 of
+  12); 9 of the 15 tasks get undo in all or all but one trial.
 - Figure: `harness/results/figures/counterfactual_versions.png`
   (`scripts/counterfactual_figure.py`).
 
@@ -2540,6 +2547,168 @@ programs that pass goes with it.
   and 44 of the three earlier writers, then the copy rule-pair writer. The
   seed-43 counterfactual writer, in training when this was set, is stopped
   and trained again from the start later (same seed and data). The order
+  changes no comparison.
+
+### Name control for the commit point (2026-12-07, planned before the run)
+
+- **Why.** The commit method's name may be doing the work: "commit" is a
+  word from transactions, and it may tell the editor where a save belongs,
+  rather than the structure (one method that stores the state, called
+  last). If the name does the work, the finding is about vocabulary, not
+  design.
+- **Rewrite** (`commit_counterfactual.py prepare --setter`): the commit
+  version's rewrite with the method named `_set_state`, as a plain setter
+  would be. Built from the same copy versions; each is the commit version
+  with the name changed and nothing else (checked). 80 of 80 pass the
+  initial checks.
+- **Labels.** The same editor and seeds as the other four versions, both
+  sequences, up to 8 hours (`run --setter`).
+- **Comparisons, fixed now** (mean score per program, bootstrap over
+  tasks, exact sign test):
+  - N1. Setter − commit. (primary)
+  - N2. Setter − copy.
+  - Undo success when reached, and the save table row for the setter
+    versions' answers (answers with the rewrite's own
+    `def _set_state(self, new):` line).
+
+  If N2's interval is above 0 and N1's includes 0, the structure does the
+  work and the name does not. If N1's interval is below 0, the name does
+  part of it; the share of the commit gain the structure keeps is
+  N2 / L3 (L3 = +0.72).
+- **Order.** After the commit hint, before seeds 43 and 44. The order
+  changes no comparison.
+
+### Commit-pair writer seed 42 (2026-12-07)
+
+- **Training.** The 69 pairs moved it far: 26 steps, final reward margin
+  4.7, reward accuracy 1.0 (the copy-pair writer: 0.24 and 0.5). One pair
+  was longer than 3,200 tokens, so the length check was raised to 4,096.
+- **The comparisons fixed before the run** (9 tasks with passing programs
+  on programs that pass, 10 per writer sample):
+
+  | Comparison | On programs that pass | Per writer sample |
+  |---|---|---|
+  | K1. − base (primary) | **0.50 against 0.31, +0.20 (+0.02 to +0.40)** | +0.11 (+0.01 to +0.22) |
+  | K2. − D, seed 42 | 0.50 against 0.55, −0.05 (−0.23 to +0.17) | +0.05 (−0.09 to +0.21) |
+  | K3. − copy-pair writer, seed 42 | 0.50 against 0.35, +0.16 (−0.07 to +0.41) | +0.10 (−0.01 to +0.23) |
+
+  It passes the initial checks as often as the base (60% against 64%;
+  −3 points, −15 to +9) and more often than D (42%; +19, +4 to +33). It is
+  the first writer trained on rewritten programs that gains over the
+  base, and it gains about as much as D at seed 42.
+- **But it writes no commit points.** None of its 87 passing eval programs
+  has one, and none is copy-on-write (none of its 160 samples has a commit
+  point). The plan above says how to read that: D's recipe on these pairs
+  did not move the writer to the design, whatever K1 says.
+- **What it learned instead (post hoc).** D's kind of program. Base: no
+  program uses `copy.deepcopy`. D: 79 of 160. Commit-pair writer: 99 of
+  160, mostly getters that return a copy (85 such returns; D 73) and a few
+  methods that store a copy back on the object (14; D 17). By the older
+  design classes, 51% of its passing programs are snapshot designs (D 48%).
+  On the mechanism table, 25% of its eval trials are on programs that are
+  not nested and keep their state private, and the line over the earlier
+  writers predicts 0.49 for that share; it scores 0.50 (the rule-paired
+  writer: 65%, predicted 0.75, scored 0.32). Undo works in 9 of the 104
+  trials that reach it (base 0 of 116).
+- **What it means.** Training on pairs whose chosen side has a commit point
+  gave the writer D's gain but not the commit point. What carried over to
+  new specifications is what the chosen programs share at the surface
+  (copying state with `copy.deepcopy`), not the structure that made the
+  editor succeed on them.
+- **Where it learned the design at all (planned now, before the run).**
+  The writer's samples on the 16 train tasks (8 per task, the plain prompt
+  of its pairs) and the 4 dev tasks (16 per task), up to the initial checks
+  only, no editor (`configs/rtx5070_hist2_train_hist2_commit.yaml`,
+  `configs/rtx5070_hist2_dev_hist2_commit.yaml`). Reported: commit-point
+  share of all samples and of passing programs
+  (`commit_counterfactual.py designs`, which now also counts all samples).
+  If train-task samples have commit points and dev samples do not, it
+  learned the programs it was trained on but not a design it applies to
+  new specifications. If neither has them, it never learned to write the
+  design, even on its own training prompts. Runs after the commit hint,
+  before the name control.
+- **Result (2026-12-08): it never learned to write the design.** On the
+  16 train tasks, the prompts of its own pairs, 1 of its 128 samples has a
+  commit point (73 pass the initial checks; 1 of those is a commit-point
+  design, none copy-on-write). On the dev tasks 0 of 63 (22 pass). So the
+  pairs did not fail only to carry over to new specifications: although
+  the writer ranks every training pair the right way round (reward
+  accuracy 1.0; on the last batch the chosen programs' log-probability is
+  42 nats above the original writer's), it does not write the chosen kind of program when it
+  samples, even for the same prompt. What it does write differently is the
+  copying it shares with D.
+
+### Commit hint (2026-12-08)
+
+- **The comparisons fixed before the run** (5 tasks where both writers have
+  passing programs; per writer sample over all 10, a sample that fails the
+  initial checks counting 0):
+
+  | Comparison | On programs that pass | Per writer sample |
+  |---|---|---|
+  | H1. Commit hint − copy hint (primary) | **1.83 against 0.73, +1.10 (+0.45 to +1.70)** | **+0.40 (+0.03 to +0.83)** |
+  | H2. Commit hint − base | 1.83 against 0.26, +1.57 (+1.01 to +2.01) | +0.37 (−0.02 to +0.80) |
+
+  On those 5 tasks the first change works in 82% of trials (base 26%, copy
+  hint 44%) and the whole sequence in 45% (base 0%, copy hint 15%). Undo
+  works in 54 of the 62 trials that reach it (87%; copy hint 11 of 50,
+  base 0 of 116). All 160 samples have a commit point, and all 41 passing
+  programs are commit-point designs.
+- **The cost is correctness, and it is all or nothing per task.** 41 of 160
+  samples pass the initial checks (base 92 of 158, copy hint 31 of 160):
+  7 to 13 of 16 on bike_docks, museum_galleries, server_racks and
+  spare_parts, 1 on recipe_binder (base 1 too), and 0 of 16 on canal_locks,
+  coin_vaults, grain_silos, rehearsal_setlists and tour_itineraries
+  (post hoc). On those five, almost every failing program fails the tests
+  of the method that moves everything from one container into another and
+  removes the source (merge, consolidate, close, demolish): every program
+  on three of them, 14 of 16 on the other two. Without the hint the writer builds such
+  a method by calling its own public methods, which the hint forbids and
+  which is what makes undo fail later (§7.8). Written in one piece on the
+  copy, the 7B writer gets it wrong.
+- **What it means.** On new specifications the writer wrote itself, the
+  commit point does what it did on the rewritten train programs: the 14B
+  editor adds undo to almost every program that has one. H1 is above 0, so
+  the commit point helps on new tasks beyond copy-on-write. What limits it
+  is the writer's own correctness on composite methods.
+
+### Hint distillation (2026-12-08, planned before the run)
+
+- **Why.** Training on matched pairs did not teach the commit point (the
+  commit-pair writer: 0 of 87), but a prompt does (160 of 160). Can the
+  writer learn it from its own hinted programs, so that it writes the
+  design without the hint? The commit-pair writer's chosen programs were
+  mechanical rewrites of programs it wrote without the design; these are
+  programs it wrote itself with the design.
+- **Data.** The base writer with the commit hint
+  (`configs/rtx5070_hist2_train_hinted_commit.yaml`) on the 16 train tasks,
+  16 samples per task, up to the initial checks only (no editor). The first
+  8 passing programs per task (`scripts/sft_programs.py`), each with the
+  plain prompt, as the correctness-only writer's data. Train tasks only;
+  no eval task is seen and nothing here was chosen on eval results (the
+  hint was fixed before its eval).
+- **Training.** The correctness-only writer's recipe (`train_sft`, lr 3e-5,
+  3 epochs, seed 42; 4,096 tokens if a program is longer than 3,200), so
+  the two writers differ only in their programs: hist2_sft's are the
+  writer's passing programs of the hint2 collection, of both designs.
+  Export and eval as the other writers (`configs/rtx5070_hist2_eval_hist2_distill.yaml`,
+  the plain prompt).
+- **Comparisons, fixed now** (`hist2_seed_pool.py`, paired task bootstrap,
+  on programs that pass and per writer sample):
+  - S1. Distilled writer − base. (primary)
+  - S2. − correctness-only writer (hist2_sft; same recipe, programs
+    without the design).
+  - S3. − commit-pair writer, seed 42.
+  - S4. − commit hint (how much of the hint the weights carry).
+
+  Reported alongside: its passing eval programs by design and all samples
+  with a commit point (`commit_counterfactual.py designs`), its pass rate,
+  undo when reached; the train-task samples by design. If it writes
+  commit points on the eval tasks without the hint and S1 is above 0, the
+  writer can learn the design from its own programs, where matched pairs
+  of rewrites did not teach it. If it writes none, the design so far only
+  comes from the prompt. If fewer than 20 programs pass, it is not trained.
+- **Order.** After the name control, before seeds 43 and 44. The order
   changes no comparison.
 
 ## Findings so far

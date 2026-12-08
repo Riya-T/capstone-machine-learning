@@ -1,0 +1,14 @@
+# The commit-pair writer, seed 42: samples on the 16 history-suite train
+# tasks with the plain prompt (the prompts of its training pairs), up to the
+# initial checks only. Only for its designs: docs/progress_report.md,
+# "Commit-pair writer seed 42".
+extends: rtx5070_hist2_dev_hist2_commit.yaml
+name: rtx5070-hist2-train-hist2-commit
+tasks:
+  include: [
+    cargo_holds, study_groups, garden_beds, relay_teams, bus_routes, wine_cellar,
+    mail_bins, aquarium_tanks, seating_chart, trail_huts, blood_fridges, ferry_decks,
+    folder_tree, tool_crib, herb_drying, quiz_rounds,
+  ]
+writer:
+  samples_per_task: 8   # half the usual 16: only the designs are counted

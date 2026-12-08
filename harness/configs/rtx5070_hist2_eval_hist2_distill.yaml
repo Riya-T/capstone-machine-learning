@@ -1,0 +1,9 @@
+# The hint-distilled writer: SFT (lr 3e-5, 3 epochs, seed 42, as the
+# correctness-only writer hist2_sft) on the base writer's passing train-task
+# programs written with the commit hint, each with the plain prompt. The plain
+# prompt here. docs/progress_report.md, "Hint distillation".
+extends: rtx5070_hist2_eval.yaml
+name: rtx5070-hist2-eval-hist2-distill
+writer:
+  backend:
+    model: writer-hist2_distill-ctx8k

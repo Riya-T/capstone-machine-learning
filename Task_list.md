@@ -182,6 +182,22 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   the worked example instead of us; D's collection and recipe repeated
   with it, three seeds. No gain over the original writer (+0.01): the
   example it wrote has no usable design. `harness/results/hist2_reflect.md`.
+- [x] **One program, four designs** — The same 80 train programs rewritten
+  by code (inlined and private, copy-on-write, copy-on-write with one
+  commit method) and edited with the same seeds. Inlining and privacy do
+  nothing; copy-on-write lifts undo from 2 of 142 to 25 of 155 trials; the
+  commit method lifts it to 121 of 156. `harness/results/counterfactual/`,
+  final report §7.10.
+- [ ] **Commit point: name control, commit hint, commit-pair writer** —
+  The commit-pair writer gains +0.20 over the original writer (+0.02 to
+  +0.40) but writes no commit points, even on its own training prompts
+  (1 of 128). The commit hint gets undo in 54 of 62 eval trials and 1.83
+  changes against the copy hint's 0.73, but only 41 of 160 samples pass.
+  Running: the name control, then hint distillation (progress report,
+  "Commit-pair writer seed 42", "Commit hint", "Hint distillation",
+  "Name control for the commit point").
+- [ ] **Counterfactual writers, seeds 43 and 44** — Running after the
+  commit-point runs.
 - [x] **Plots** — `scripts/report_figures.py` draws the five methods, the
   variance split, the label-noise control and the held-out editing pairs
   into `harness/results/figures/` (PNG and SVG).

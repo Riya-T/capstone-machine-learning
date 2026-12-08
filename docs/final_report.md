@@ -1272,19 +1272,60 @@ the same program's versions:
 | Counterfactual: inlined and private against original, the editor deciding | 19 | all plain | +0.01 (−0.04 to +0.06) |
 | Rule-paired: inlined and private always chosen | 85 | 65% of trials not nested and private (original 0%) | −0.01 (−0.08 to +0.07) |
 | Copy pairs: copy-on-write against original, the editor deciding | 34 | none copy-on-write | +0.04 (−0.03 to +0.11) |
+| Commit pairs: one commit point against original, the editor deciding | 69 | no commit point (0 of 87) | **+0.20 (+0.02 to +0.40)** |
 
 The rule-paired writer learned the markers its pairs reward, and its
 programs edit no better. Over the 17 writers of §7.8, the share of such
 programs predicted a writer's score (correlation 0.86); with the rule-paired
 writer the prediction is 0.75 and the score 0.32, and over 20 writers the
 correlation falls to 0.76. The copy pairs did not teach the copy design at
-all. So far, matched pairs whose chosen side is a mechanical rewrite move
-the writer toward what the pairs make easy to see (an underscore), not
-toward the design the editor needs. Seeds 43 and 44 of these writers, a
-writer trained on the commit pairs (69, of which 68 choose the commit
-version), and the original writer prompted with a commit-point version of
-our example are running, with their comparisons fixed beforehand
-(`docs/progress_report.md`, "Commit-pair writer and commit hint").
+all.
+
+The commit pairs, the only ones whose chosen side carries the design that
+works, gave the writer a gain as large as D's at seed 42 (0.50 against
+D's 0.55; −0.05, −0.23 to +0.17), but not the design: none of its programs
+has a commit point or is copy-on-write. It learned what D learned from the
+writer's own programs instead. 99 of its 160 programs use `copy.deepcopy`
+(D 79, the original writer none), mostly in getters that return a copy, and
+it sits on the line of §7.8 (predicted 0.49, scored 0.50). Nor did it learn
+the design and fail to carry it over: on the train tasks, the very prompts
+of its pairs, 1 of its 128 samples has a commit point (dev tasks: 0 of 63),
+although it ranks every training pair the right way round. So matched pairs
+whose chosen side is a mechanical rewrite move the writer toward what the
+chosen programs share at the surface: an underscore for the rule pairs,
+copying for the commit pairs. They do not move it to the structure that
+made the editor succeed.
+
+**The commit point on new tasks.** A prompt carries the design where
+training did not. The original writer, given our copy-on-write example
+changed only so that the copy is stored through `self._commit(new)`, puts a
+commit point in all 160 of its eval samples. On the 5 eval tasks where both
+it and the copy-hinted writer have passing programs:
+
+| Writer | Changes before the first failure | First change works | Whole sequence works | Undo works, when reached (every task with passing programs) |
+|---|---|---|---|---|
+| Original | 0.26 | 26% | 0% | 0 of 116 |
+| Copy hint | 0.73 | 44% | 15% | 11 of 50 |
+| Commit hint | **1.83** | **82%** | **45%** | **54 of 62** |
+
+Commit hint − copy hint, fixed beforehand as the primary comparison:
++1.10 (+0.45 to +1.70); per writer sample over all 10 tasks, a sample that
+fails the initial checks counting 0, +0.40 (+0.03 to +0.83). The cost is
+correctness: 41 of 160 samples pass (original 92 of 158), and on 5 of the 10
+tasks none does. There almost every program gets wrong the one method that
+moves everything from one container into another and removes the source.
+Without the hint the writer builds that method out of calls to its own
+public methods, which is the design that defeats undo (§7.8); in one piece,
+on a copy, the 7B writer gets it wrong. So the design that makes code easy
+for the editor to change is one the writer can follow but not always write
+correctly.
+
+Still running, with their comparisons fixed beforehand
+(`docs/progress_report.md`): the same rewrite with the method named
+`_set_state` (is it the name or the structure?); a writer fine-tuned on its
+own commit-hinted train programs, to see whether the design can be moved
+from the prompt into the weights; and seeds 43 and 44 of the writers
+above.
 
 ## 8. Discussion
 

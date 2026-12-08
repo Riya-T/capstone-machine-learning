@@ -20,6 +20,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from commit_counterfactual import ARMS as ARMS4  # noqa: E402
 from commit_counterfactual import MANIFEST as COMMIT_MANIFEST  # noqa: E402
+from commit_counterfactual import SETTER_ARMS as ARMS5  # noqa: E402
+from commit_counterfactual import SETTER_MANIFEST, SETTER_TRIALS  # noqa: E402
 from commit_counterfactual import TRIALS as COMMIT_TRIALS  # noqa: E402
 from copy_counterfactual import ARMS as ARMS3  # noqa: E402
 from copy_counterfactual import MANIFEST as COPY_MANIFEST  # noqa: E402
@@ -34,6 +36,7 @@ NAMES = {
     "rewritten": "Inlined, state private",
     "copy": "Copy-on-write",
     "commit": "Copy-on-write, one commit point",
+    "setter": "The same, the method named _set_state",
 }
 
 
@@ -82,11 +85,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", type=Path, default=Path("../results/figures"))
     args = parser.parse_args()
-    # all four versions once the commit labels are complete, else the first three
+    # the most versions whose labels are complete (the setter name control
+    # last, then the commit point, else the first three)
     arms = ARMS4
     labelled, scores, steps = load(ARMS4, COMMIT_MANIFEST, (COPY_TRIALS, COMMIT_TRIALS))
     if len(labelled) < len(load(ARMS3, COPY_MANIFEST, (COPY_TRIALS,))[0]):
         arms, (labelled, scores, steps) = ARMS3, load(ARMS3, COPY_MANIFEST, (COPY_TRIALS,))
+    elif SETTER_TRIALS.exists():
+        five = load(ARMS5, SETTER_MANIFEST, (COPY_TRIALS, COMMIT_TRIALS, SETTER_TRIALS))
+        if len(five[0]) == len(labelled):
+            arms, (labelled, scores, steps) = ARMS5, five
     style()
     fig, (undo_ax, diff_ax) = plt.subplots(
         1, 2, figsize=(10.5, 0.62 * len(arms) + 1.6), sharey=True,

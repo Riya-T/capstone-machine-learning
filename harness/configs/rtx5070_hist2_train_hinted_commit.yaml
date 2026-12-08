@@ -1,0 +1,13 @@
+# The base writer with the commit hint (rtx5070_hist2_eval_hinted_commit.yaml)
+# on the 16 history-suite train tasks, up to the initial checks only: the
+# programs for the hint-distilled writer (scripts/sft_programs.py keeps the
+# first 8 passing per task, with the plain prompt). docs/progress_report.md,
+# "Hint distillation" (planned before the run).
+extends: rtx5070_hist2_eval_hinted_commit.yaml
+name: rtx5070-hist2-train-hinted-commit
+tasks:
+  include: [
+    cargo_holds, study_groups, garden_beds, relay_teams, bus_routes, wine_cellar,
+    mail_bins, aquarium_tanks, seating_chart, trail_huts, blood_fridges, ferry_decks,
+    folder_tree, tool_crib, herb_drying, quiz_rounds,
+  ]

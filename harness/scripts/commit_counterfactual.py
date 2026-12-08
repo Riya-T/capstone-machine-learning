@@ -63,17 +63,24 @@ ARMS = ("original", "rewritten", "copy", "commit")
 TRIALS = OUT / "commit_trials.jsonl"
 MANIFEST = OUT / "commit_manifest.json"
 STORE = "/home/pc/counterfactual/store"
+# The name control ("Name control for the commit point"): the commit version
+# with the method named like a plain setter.
+SETTER = "_set_state"
+SETTER_ARMS = (*ARMS, "setter")
+SETTER_TRIALS = OUT / "setter_trials.jsonl"
+SETTER_MANIFEST = OUT / "setter_manifest.json"
 
 
 def is_docstring(s) -> bool:
     return isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
 
 
-def commit_variant(code: str) -> str:
+def commit_variant(code: str, method: str = "_commit") -> str:
     """The commit-point version of a copy-on-write program (see the module
-    docstring). Raises Unsafe with the reason when it does not apply."""
-    if "_commit" in code:
-        raise Unsafe("name _commit taken")
+    docstring), its method named `method`. Raises Unsafe with the reason
+    when it does not apply."""
+    if method in code:
+        raise Unsafe(f"name {method} taken")
     cls, attrs = state_attrs(code)
     if cls is None or set(attrs) != {"_state"}:
         raise Unsafe("not a copy version")
@@ -113,7 +120,7 @@ def commit_variant(code: str) -> str:
             line = lines[n.lineno - 1]
             if line[: n.col_offset].strip() or line[n.end_col_offset :].strip():
                 raise Unsafe("a statement shares its line")
-            lines[n.lineno - 1] = line[: n.col_offset] + f"self._commit({copy_var})"
+            lines[n.lineno - 1] = line[: n.col_offset] + f"self.{method}({copy_var})"
             stores += 1
     if not stores:
         raise Unsafe("no state stored by a public method")
@@ -122,7 +129,7 @@ def commit_variant(code: str) -> str:
     ind = " " * init.col_offset
     lines[init.end_lineno : init.end_lineno] = [
         "",
-        f"{ind}def _commit(self, new):",
+        f"{ind}def {method}(self, new):",
         f"{ind}{' ' * step}self._state = new",
     ]
     text = "\n".join(lines)
@@ -135,7 +142,10 @@ def commit_variant(code: str) -> str:
     return text
 
 
-def prepare(_args) -> None:
+def prepare(args) -> None:
+    """The commit versions from the copy versions; with --setter, the setter
+    versions (the same rewrite, the method named SETTER) of the programs
+    that have a commit version."""
     from harness.registry import load_tasks
     from harness.sandbox.evaluator import Evaluator
     from harness.sandbox.runner import make_runner
@@ -145,31 +155,38 @@ def prepare(_args) -> None:
     runner = make_runner(cfg, owner="counterfactual")
     runner.ensure_image()
     evaluator = Evaluator(runner, workers=cfg.execution.sandbox_workers)
-    data = json.loads(COPY_MANIFEST.read_text())
+    if args.setter:
+        arm, method, arms, source, out = "setter", SETTER, SETTER_ARMS, MANIFEST, SETTER_MANIFEST
+    else:
+        arm, method, arms, source, out = "commit", "_commit", ARMS, COPY_MANIFEST, MANIFEST
+    data = json.loads(source.read_text())
     kept, skipped = [], Counter()
     for m in data["programs"]:
         base = OUT / m["task"] / m["candidate"][:12]
         try:
-            text = commit_variant((base / "copy" / m["file"]).read_text())
+            text = commit_variant((base / "copy" / m["file"]).read_text(), method)
         except Unsafe as e:
             skipped[str(e)] += 1
             continue
         if not evaluator.check_initial({m["file"]: text.encode()}, tasks[m["task"]]).passed:
-            skipped["commit version fails the initial checks"] += 1
+            skipped[f"{arm} version fails the initial checks"] += 1
             continue
-        f = base / "commit" / m["file"]
+        f = base / arm / m["file"]
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(text, encoding="utf-8")
         kept.append(m)
-    MANIFEST.write_text(
-        json.dumps({**data, "arms": list(ARMS), "programs": kept}, indent=1), encoding="utf-8"
+    out.write_text(
+        json.dumps({**data, "arms": list(arms), "programs": kept}, indent=1), encoding="utf-8"
     )
-    print(f"commit versions: {len(kept)} of {len(data['programs'])}")
+    print(f"{arm} versions: {len(kept)} of {len(data['programs'])}")
     print("left out:", dict(skipped))
 
 
 def run(args) -> None:
-    label("commit", MANIFEST, TRIALS, args.hours, args.store)
+    if args.setter:
+        label("setter", SETTER_MANIFEST, SETTER_TRIALS, args.hours, args.store)
+    else:
+        label("commit", MANIFEST, TRIALS, args.hours, args.store)
 
 
 def is_save(n) -> bool:
@@ -263,13 +280,13 @@ def where_saved(code: str) -> list[str]:
     return out
 
 
-def answers(marker: str, exclude: str | None = None) -> list[str]:
+def answers(marker: str, exclude: tuple[str, ...] = ()) -> list[str]:
     c = sqlite3.connect(f"file:{STORE}/harness.sqlite?mode=ro", uri=True)
     texts = [r[0] for r in c.execute("select response_text from model_calls")]
     c.close()
     out = []
     for t in texts:
-        if marker not in t or "def undo" not in t or (exclude and exclude in t):
+        if marker not in t or "def undo" not in t or any(x in t for x in exclude):
             continue
         blocks = re.findall(r"```python[^\n]*\n(.*?)```", t, re.S)
         if blocks:
@@ -289,10 +306,13 @@ def save_table() -> None:
     print("| Version | Answers | " + " | ".join(kinds) + " |")
     print("|---|---:|" + "---:|" * len(kinds))
     for arm, marker, exclude in (
-        ("copy", "new = copy.deepcopy(self._state)", "_commit("),
-        ("commit", "self._commit(", None),
+        ("copy", "new = copy.deepcopy(self._state)", ("_commit(", f"{SETTER}(")),
+        ("commit", "self._commit(", ()),
+        ("setter", f"def {SETTER}(self, new):", ()),  # the rewrite's own line
     ):
         codes = answers(marker, exclude)
+        if not codes:
+            continue
         c = Counter(k for code in codes for k in where_saved(code))
         total = sum(c[k] for k in kinds) or 1
         cells = [f"{c[k]} ({c[k] / total:.0%})" for k in kinds]
@@ -387,17 +407,23 @@ def designs(args) -> None:
             print(f"{arm}: {dict(c)}")
         return
     kinds = ("commit point", "copy-on-write", "other")
-    print("| Writer | Passing programs | " + " | ".join(kinds) + " | Mean score per design |")
-    print("|---|---:|" + "---:|" * len(kinds) + "---|")
+    print(
+        "| Writer | Passing programs | "
+        + " | ".join(kinds)
+        + " | Mean score per design | All samples with a commit point |"
+    )
+    print("|---|---:|" + "---:|" * len(kinds) + "---|---:|")
     for spec in args.writer:
         label_, path = spec.split("=", 1)
         scores, records, programs = scored_programs(load_config(Path(path)))
         n, edited = Counter(), {k: [] for k in kinds}
+        written = Counter()
         for record in records:
             for c in record.candidates:
+                kind = commit_design(source(programs[c.candidate_id]))
+                written[kind == "commit point"] += 1
                 if not c.initially_passed:
                     continue
-                kind = commit_design(source(programs[c.candidate_id]))
                 n[kind] += 1
                 reps = scores[record.task_id].get(c.candidate_id)
                 if reps is not None:
@@ -405,7 +431,12 @@ def designs(args) -> None:
         total = sum(n.values()) or 1
         cells = [f"{n[k]} ({n[k] / total:.0%})" for k in kinds]
         per = ", ".join(f"{k} {mean(v):.2f} ({len(v)})" for k, v in edited.items() if v)
-        print(f"| {label_} | {sum(n.values())} | " + " | ".join(cells) + f" | {per} |")
+        all_n = sum(written.values())
+        print(
+            f"| {label_} | {sum(n.values())} | "
+            + " | ".join(cells)
+            + f" | {per} | {written[True]} of {all_n} |"
+        )
 
 
 def report(_args) -> None:
@@ -422,16 +453,42 @@ def report(_args) -> None:
     print("L3. Commit - copy:", compare(labelled, scores, "copy", "commit"))
     print("L4. Commit - original:", compare(labelled, scores, "original", "commit"))
     print()
+    if SETTER_TRIALS.exists():
+        setter_report()
+        print()
     save_table()
+
+
+def setter_report() -> None:
+    """The name control, on the programs with all five versions."""
+    labelled, scores, steps = load(
+        SETTER_ARMS, SETTER_MANIFEST, (COPY_TRIALS, TRIALS, SETTER_TRIALS)
+    )
+    print(
+        f"Name control: programs with all five versions edited on every sequence: {len(labelled)}"
+    )
+    print()
+    print("| Version | Mean score | Undo works, when reached |")
+    print("|---|---:|---:|")
+    ids = {m["candidate"] for m in labelled}
+    for arm in ("copy", "commit", "setter"):
+        ok, reached = undo_counts(labelled, steps, arm)
+        sc = mean([mean(list(scores[(c, arm)].values())) for c in ids])
+        print(f"| {arm} | {sc:.2f} | {ok} of {reached} |")
+    print()
+    print("N1. Setter - commit:", compare(labelled, scores, "commit", "setter"))
+    print("N2. Setter - copy:", compare(labelled, scores, "copy", "setter"))
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("prepare")
+    p = sub.add_parser("prepare")
+    p.add_argument("--setter", action="store_true", help="the name control's versions")
     p = sub.add_parser("run")
     p.add_argument("--hours", type=float, default=8.0)
     p.add_argument("--store", default=STORE)
+    p.add_argument("--setter", action="store_true", help="label the name control's versions")
     sub.add_parser("report")
     p = sub.add_parser("pairs")
     p.add_argument("--name", default="hist2_commit")
