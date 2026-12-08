@@ -12,7 +12,8 @@ the same programs by the rule alone (the rewritten version always chosen),
 for the ablation. docs/progress_report.md, "Counterfactual pairs" (planned
 before the run).
 
-From harness/scripts:
+Usage (from harness/scripts; prepare, run and pairs need the configs' stored
+collections, the sandbox and, for run, the editor model):
     PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py prepare
     PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py run --hours 10
     PYTHONPATH=. ../.venv/bin/python counterfactual_pairs.py pairs
@@ -71,10 +72,16 @@ def rewrite(code: str):
 
 
 def features(code: str) -> dict:
+    """The design features recorded in the manifest for one version of a program:
+    whether it is nested, whether its state is private, and its copy class."""
     return {"nested": bool(nested(code)), "private": private_state(code), "copy": classify(code)}
 
 
 def prepare(args) -> None:
+    """Draw up to args.cap passing programs per train task, write each one's
+    original and rewritten version under OUT, and write OUT/manifest.json.
+    A program is left out when no refactoring applies or when its rewritten
+    version fails the task's initial checks."""
     from harness.registry import load_tasks
     from harness.sandbox.evaluator import Evaluator
     from harness.sandbox.runner import make_runner
@@ -145,6 +152,8 @@ def prepare(args) -> None:
 
 
 def leading(steps) -> int:
+    """A trial's score: the number of editing steps that succeeded before the
+    first one that did not."""
     n = 0
     for s in steps:
         if s.get("status") != "success":
@@ -154,6 +163,10 @@ def leading(steps) -> int:
 
 
 def run(args) -> None:
+    """Edit both versions of every manifest program on each of its task's
+    sequences, with the same seed for both, and append one row per trial to
+    OUT/trials.jsonl. Trials already there are skipped, so a stopped run
+    resumes; the run stops starting new programs after args.hours."""
     from harness.collection.editor import Editor
     from harness.models.backends import CachedBackend, derive_seed, make_backend
     from harness.registry import load_tasks
@@ -214,6 +227,9 @@ def run(args) -> None:
 
 
 def load_scores():
+    """(manifest programs, scores, steps) from OUT. scores maps
+    (candidate, arm) to {sequence: score}; steps maps
+    (candidate, arm, sequence) to that trial's step rows."""
     data = json.loads((OUT / "manifest.json").read_text())
     rows = [json.loads(line) for line in (OUT / "trials.jsonl").read_text().splitlines()]
     scores = defaultdict(dict)  # (candidate, arm) -> sequence -> score
@@ -235,6 +251,9 @@ def complete(programs, scores):
 
 
 def pair_row(base: dict, chosen: dict, rejected: dict, rule: str) -> dict:
+    """One preference-pair row: the shared fields in base plus the chosen and
+    rejected sides' text, ids and scores, the rule that chose, and the
+    difference of the two mean scores (an exact fraction, as text)."""
     return base | {
         "chosen": chosen["text"],
         "rejected": rejected["text"],
@@ -248,6 +267,9 @@ def pair_row(base: dict, chosen: dict, rejected: dict, rule: str) -> dict:
 
 
 def pairs(args) -> None:
+    """Write PAIRS/<name>.jsonl (the version the editor did better on chosen,
+    ties dropped) and PAIRS/<name>_rule.jsonl (the rewritten version always
+    chosen) from the programs labelled on both versions."""
     from harness.registry import build_writer_prompt, load_tasks, load_template
 
     cfg = load_config(Path(EDIT_CONFIG))
@@ -300,6 +322,9 @@ def pairs(args) -> None:
 
 
 def report(_args) -> None:
+    """Print the original-against-rewritten comparison: a table per
+    refactoring, the mean difference with a bootstrap interval over tasks and
+    a sign test, how often undo works in each version, and per-task means."""
     programs, scores, steps = load_scores()
     labelled = complete(programs, scores)
     print(f"Programs with both versions edited on every sequence: {len(labelled)}")
@@ -363,6 +388,7 @@ def report(_args) -> None:
 
 
 def main() -> None:
+    """Parse the subcommand and run it."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prepare")

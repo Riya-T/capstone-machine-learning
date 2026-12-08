@@ -28,7 +28,10 @@ changes state, a public method called inside a changing one, name clashes).
 The copy version must pass the task's initial checks.
 
 docs/progress_report.md, "Copy-on-write counterfactual" (planned before the
-run). From harness/scripts:
+run).
+
+Usage (from harness/scripts; prepare, run and pairs need the stored
+collections, the sandbox and, for run, the editor model):
     PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py prepare
     PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py run --hours 8
     PYTHONPATH=. ../.venv/bin/python copy_counterfactual.py report
@@ -60,14 +63,17 @@ MANIFEST = OUT / "copy_manifest.json"
 
 
 class Unsafe(Exception):
-    pass
+    """A rewrite cannot be made safely; the message says why. The program
+    is then left out of that version's manifest."""
 
 
 def is_dunder(name: str) -> bool:
+    """True for special method names such as __init__ and __len__."""
     return name.startswith("__") and name.endswith("__")
 
 
 def self_attr_node(n, attrs) -> bool:
+    """True if node n is `self.<a>` for a state attribute a in attrs."""
     return (
         isinstance(n, ast.Attribute)
         and isinstance(n.value, ast.Name)
@@ -77,6 +83,7 @@ def self_attr_node(n, attrs) -> bool:
 
 
 def names_in(node) -> set[str]:
+    """Every variable and argument name used anywhere inside node."""
     out = set()
     for n in ast.walk(node):
         if isinstance(n, ast.Name):
@@ -190,17 +197,25 @@ def cow_variant(code: str) -> str:
     if any(state in names_in(methods[n]) for n in helpers):
         raise Unsafe("name state taken in a helper")
 
+    # The rewrite is made on the source text, not by unparsing the tree, so
+    # comments, docstrings and layout stay as the writer wrote them. Edits are
+    # collected per line first and applied at the end, right to left within a
+    # line so earlier column offsets stay valid.
     lines = code.split("\n")
     spans = defaultdict(list)  # line index -> (start, end, replacement)
     inserts = defaultdict(list)  # line index -> lines inserted before it
     appends = defaultdict(list)  # line index -> lines inserted after it
 
     def indent_of(stmt) -> str:
+        """The indentation of stmt's line; Unsafe if stmt does not start it."""
         line = lines[stmt.lineno - 1]
         if line[: stmt.col_offset].strip():
             raise Unsafe("a statement shares its line")
         return line[: stmt.col_offset]
 
+    # Pass 1: in each method, redirect state reads and writes to the right
+    # dict (the copy, the helper's argument, or self._state), pass that dict
+    # to private helpers, and plan the lines to insert.
     for name, m in methods.items():
         if name in static:
             continue
@@ -278,6 +293,7 @@ def cow_variant(code: str) -> str:
             last = body[-1]
             if not isinstance(last, (ast.Return, ast.Raise)):
                 appends[last.end_lineno - 1].append(f"{ind}self._state = {new}")
+    # Pass 2: apply the in-line replacements, then the inserted lines.
     for i, sp in spans.items():
         text = lines[i]
         for start, end, rep in sorted(sp, key=lambda s: (s[0], s[1]), reverse=True):
@@ -289,6 +305,8 @@ def cow_variant(code: str) -> str:
         out.append(line)
         out.extend(appends.get(i, []))
     text = "\n".join(out)
+    # Add `import copy` after the module docstring and __future__ imports
+    # unless the program already imports it under its own name.
     if not any(
         isinstance(n, ast.Import) and any(a.name == "copy" and not a.asname for a in n.names)
         for n in tree.body
@@ -316,6 +334,9 @@ def cow_variant(code: str) -> str:
 
 
 def prepare(_args) -> None:
+    """Write the copy version of every counterfactual-pairs program whose
+    rewritten version can be rewritten safely and still passes the task's
+    initial checks, and write MANIFEST with the programs kept."""
     from harness.registry import load_tasks
     from harness.sandbox.evaluator import Evaluator
     from harness.sandbox.runner import make_runner
@@ -350,6 +371,7 @@ def prepare(_args) -> None:
 
 
 def run(args) -> None:
+    """Label the copy versions with the editor (see label)."""
     label("copy", MANIFEST, TRIALS, args.hours, args.store)
 
 
@@ -466,6 +488,8 @@ def compare(labelled, scores, a, b) -> str:
 
 
 def report(_args) -> None:
+    """Print the three-version comparison: mean score and undo success per
+    version, the planned differences, and the undo tests that fail most."""
     labelled, scores, steps = load()
     print(f"Programs with all three versions edited on every sequence: {len(labelled)}\n")
     print("| Version | Mean score | Undo works, when reached |")
@@ -494,6 +518,7 @@ def report(_args) -> None:
 
 
 def pairs(args) -> None:
+    """Write the copy-against-original preference pairs (see write_pairs)."""
     labelled, scores, _ = load()
     write_pairs(args.name, "copy", ("copy_on_write",), labelled, scores)
 
@@ -555,6 +580,7 @@ def write_pairs(name: str, version: str, refactorings, labelled, scores) -> None
 
 
 def main() -> None:
+    """Parse the subcommand and run it."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("prepare")

@@ -21,7 +21,11 @@ program behaves the same; the state is now stored in one place, reached
 only by calls that passed their checks.
 
 docs/progress_report.md, "Commit-point counterfactual" (planned before the
-run). From harness/scripts:
+run).
+
+Usage (from harness/scripts; prepare, run, pairs and designs need the stored
+collections, the sandbox and, for run, the editor model; report reads the
+cached editor answers in STORE):
     PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py prepare
     PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py run --hours 8
     PYTHONPATH=. ../.venv/bin/python commit_counterfactual.py report
@@ -72,6 +76,7 @@ SETTER_MANIFEST = OUT / "setter_manifest.json"
 
 
 def is_docstring(s) -> bool:
+    """True if statement s is a bare constant (a docstring)."""
     return isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
 
 
@@ -183,6 +188,8 @@ def prepare(args) -> None:
 
 
 def run(args) -> None:
+    """Label the commit versions, or with --setter the setter versions, with
+    the editor (see copy_counterfactual.label)."""
     if args.setter:
         label("setter", SETTER_MANIFEST, SETTER_TRIALS, args.hours, args.store)
     else:
@@ -203,10 +210,13 @@ def is_save(n) -> bool:
 
 
 def is_store(n) -> bool:
+    """True if node n is an assignment to self._state."""
     return isinstance(n, ast.Assign) and any(ast.unparse(t) == "self._state" for t in n.targets)
 
 
 def self_call(n, names) -> str | None:
+    """The method name if node n is a call `self.<name>(...)` with name in
+    names, else None."""
     if (
         isinstance(n, ast.Call)
         and isinstance(n.func, ast.Attribute)
@@ -281,6 +291,8 @@ def where_saved(code: str) -> list[str]:
 
 
 def answers(marker: str, exclude: tuple[str, ...] = ()) -> list[str]:
+    """The longest Python block of every cached editor answer in STORE that
+    contains marker and an undo method and none of the exclude strings."""
     c = sqlite3.connect(f"file:{STORE}/harness.sqlite?mode=ro", uri=True)
     texts = [r[0] for r in c.execute("select response_text from model_calls")]
     c.close()
@@ -295,6 +307,8 @@ def answers(marker: str, exclude: tuple[str, ...] = ()) -> list[str]:
 
 
 def save_table() -> None:
+    """Print where the editor saves the state for undo (see where_saved), per
+    version, over the cached answers to each version."""
     print("Where the editor saves the state, per public method that works on a copy")
     print("(cached answers with an undo method, post hoc for copy, planned for commit):\n")
     kinds = [
@@ -327,6 +341,7 @@ def pairs(args) -> None:
 
 
 def self_attr(n) -> str | None:
+    """The attribute name if node n is `self.<attr>`, else None."""
     if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self":
         return n.attr
     return None
@@ -440,6 +455,8 @@ def designs(args) -> None:
 
 
 def report(_args) -> None:
+    """Print the four-version comparison, the name control if its trials
+    exist, and where the editor saves the state."""
     labelled, scores, steps = load(ARMS, MANIFEST, (COPY_TRIALS, TRIALS))
     print(f"Programs with all four versions edited on every sequence: {len(labelled)}\n")
     print("| Version | Mean score | Undo works, when reached |")
@@ -481,6 +498,7 @@ def setter_report() -> None:
 
 
 def main() -> None:
+    """Parse the subcommand and run it."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prepare")
