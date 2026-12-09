@@ -5,6 +5,11 @@ can be changed later makes it write code that is easier to modify. See
 `docs/Project_Proposal_473_v2.docx.pdf` for the research question and the
 experimental design.
 
+The [technical report](docs/final_report.md) covers the main experiments.
+The [Overleaf draft](docs/overleaf/main.tex) summarizes the project for the
+course report. The [winner-only SFT diagnostic](harness/results/hist2_winner_sft.md)
+records the separate two-family comparison.
+
 ## Repository layout
 
 ```
