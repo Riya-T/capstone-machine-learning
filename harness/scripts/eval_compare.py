@@ -27,9 +27,13 @@ from harness.config import load_config
 
 def compare(base_cfg, other_cfg, n: int, seed: int) -> str:
     """Render task-level metrics and paired-bootstrap differences for two writers."""
+    if n <= 0:
+        raise ValueError("The number of bootstrap resamples must be positive.")
     base = {r["task_id"]: r for r in task_results(base_cfg)[0] if r["trials"]}
     other = {r["task_id"]: r for r in task_results(other_cfg)[0] if r["trials"]}
     common = sorted(base.keys() & other.keys())
+    if not common:
+        raise ValueError("No shared tasks with recorded editing trials in both runs.")
     lines = [
         "| Task | Initial pass (base → other) | Changes done before first failure | "
         "First change works | Whole sequence works |",
@@ -84,7 +88,10 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=20261105)
     parser.add_argument("--out", type=Path, help="also write the tables to this file")
     args = parser.parse_args()
-    text = compare(load_config(args.base), load_config(args.other), args.bootstrap, args.seed)
+    try:
+        text = compare(load_config(args.base), load_config(args.other), args.bootstrap, args.seed)
+    except ValueError as exc:
+        parser.error(str(exc))
     print(text)
     if args.out:
         args.out.write_text(text + "\n", encoding="utf-8")
