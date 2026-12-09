@@ -59,6 +59,17 @@ def test_compare_formats_one_task_row_base_to_other(fake_results):
     assert "| t1 | 2/4 → 3/4 | 1.00 → 2.00 | 50% → 75% | 25% → 50% |" in text.splitlines()
 
 
+def test_compare_rejects_runs_without_shared_edited_tasks(fake_results):
+    base = [result("t1"), result("t2", trials=0)]
+    with pytest.raises(ValueError, match="No shared tasks with recorded editing trials"):
+        eval_compare.compare(base, [result("t2")], n=50, seed=1)
+
+
+def test_compare_rejects_zero_bootstrap_resamples(fake_results):
+    with pytest.raises(ValueError, match="resamples must be positive"):
+        eval_compare.compare(BASE, OTHER, n=0, seed=1)
+
+
 def test_compare_names_resamples_tasks_and_seed(fake_results):
     text = eval_compare.compare(BASE, OTHER, n=50, seed=7)
     assert "(other minus base; 50 resamples of the 2 tasks, seed 7):" in text
@@ -110,3 +121,18 @@ def test_main_requires_both_configs(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["x", "--base", "a.yaml"])
     with pytest.raises(SystemExit):
         eval_compare.main()
+
+
+def test_main_rejects_incompatible_runs_without_writing_a_report(
+    monkeypatch, capsys, tmp_path, fake_results
+):
+    configs = {"a.yaml": [result("t1")], "b.yaml": [result("t2")]}
+    monkeypatch.setattr(eval_compare, "load_config", lambda path: configs[path.name])
+    out = tmp_path / "comparison.md"
+    argv = ["x", "--base", "a.yaml", "--other", "b.yaml", "--out", str(out)]
+    monkeypatch.setattr(sys, "argv", argv)
+    with pytest.raises(SystemExit) as raised:
+        eval_compare.main()
+    assert raised.value.code == 2
+    assert "No shared tasks with recorded editing trials" in capsys.readouterr().err
+    assert not out.exists()

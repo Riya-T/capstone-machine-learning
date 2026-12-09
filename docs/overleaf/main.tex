@@ -1,0 +1,461 @@
+% Usage: upload this file to Overleaf as a draft and compile it with pdfLaTeX.
+\documentclass[11pt]{article}
+\usepackage[letterpaper,hmargin=1in,vmargin=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage[hidelinks]{hyperref}
+
+\title{Training Coding Agents Based on Extensibility\\
+\large Learning from later modification outcomes}
+\author{Noah Der Garabedian \and Riya Thapar \and Karin Ozturk \and Justyn Liversage}
+\date{December 2026}
+\newcommand{\repo}{https://github.com/Riya-T/capstone-machine-learning}
+\newcommand{\snapshot}{27147d685fb128e4bebce412b68aae4c4438fe0e}
+\newcommand{\repofile}[2]{\href{\repo/blob/\snapshot/#1}{#2}}
+\newcommand{\repodir}[2]{\href{\repo/tree/\snapshot/#1}{#2}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We asked whether a code-writing model can learn to produce programs that a
+fixed editing agent can extend more successfully. Our harness samples
+initially correct Python programs, runs an editor through sequences of
+feature requests, and turns the outcomes into preference pairs for
+training. On 16 held-out families from our original benchmark, direct
+preference optimization (DPO) increased editing progress by an estimated
+$0.03$ changes per sequence over the original writer
+(95\% task-bootstrap interval $[-0.06,0.14]$, averaged over three training
+seeds). We developed an undo-focused benchmark where starting designs
+had clearer effects. There, DPO with a chosen-program likelihood term
+increased editing progress on initially correct programs by $0.24$ to
+$0.45$ changes over the original writer across three seeds, while fewer
+generated programs passed the initial tests. A matched rewrite study
+identified a design that helped the editor add undo, but the writer rarely
+reproduced that design after training on those rewrites. The results
+show conditional gains in the undo-suite comparisons and identify initial
+correctness and design transfer as separate challenges.
+\end{abstract}
+
+\section{Background \& Motivation}
+A program can satisfy its initial specification and still be difficult to
+extend without breaking existing behavior. We wanted to measure that
+difficulty using an actual editing task. Our question was whether training
+a writer on later editing outcomes would improve the programs it generated
+for new tasks. We held the editing model fixed in each comparison and
+measured both initial correctness and later progress.
+
+MaintainCoder evaluates code under changing requirements and uses a
+structured generation workflow~\cite{wang2025}. SWE-CI follows maintenance
+over repeated integration cycles~\cite{chen2026}, while SlopCodeBench
+tracks structural degradation as agents extend their own
+solutions~\cite{orlanski2026}. CodeThread holds the later task fixed while
+varying who wrote the starting code and measures how that affects an
+agent's ability to complete it~\cite{patel2026}. A proposal by Cox and
+CodeRhapsody suggests using later changes as training feedback~\cite{cox2026}.
+We test that idea by comparing outcome-based training with the original
+writer, prompting, a static ranking, and correctness-only supervision.
+
+\section{Methods and Accomplishments}
+
+\subsection{Task design}
+The original testbed has 60 Python task families, split into 36 training,
+eight development, and 16 evaluation families. Each family combines an
+initial specification and tests with two sequences of feature requests.
+We used ClassEval~\cite{classeval} and Exercism~\cite{exercism} for selected domain ideas, behaviors, and
+edge cases, and wrote our own specifications, reference programs, and
+tests. Evaluation task domains were original. Training and development
+sequences have two changes each, and evaluation sequences have three.
+
+The second testbed, the \emph{history suite}, adds 30 families with a
+16/4/10 split. It includes composite operations such as merging one
+container into another. The later undo feature must reverse the most recent
+successful mutating call as a whole and restore removed objects and their
+order. Undo comes first in one sequence and second in the other. This
+gives the program's state management a concrete role in the next change.
+
+\subsection{From starting programs to preferences}
+\begin{enumerate}
+  \item \textbf{Generate.} Qwen2.5-Coder-7B-Instruct samples 16
+  programs per task in a standard collection, using the initial spec and
+  public checks. The writer does not receive the later requests, reference
+  program, or private tests. The parser records invalid responses.
+  \item \textbf{Screen.} The harness runs public and hidden initial tests
+  in a resource-limited sandbox without network access. Up to the first
+  eight distinct passing programs proceed to editing.
+  \item \textbf{Edit.} A fixed Qwen2.5-Coder-14B-Instruct editor receives
+  the current program and one change request at a time. It revises using
+  public-check feedback. A step advances only if hidden tests pass for
+  the new feature and required earlier behavior. A trial starts from the
+  original program and ends at the first unsuccessful step. The original
+  protocol uses three repetitions per sequence and up to eight turns per
+  change. The history protocol uses one repetition per sequence and up
+  to five turns, with an instruction to build on the existing design.
+  The models use locally served quantized weights~\cite{qwen7b,qwen14b}.
+  \item \textbf{Score.} A trial that passes its first two changes and
+  fails its third scores two. The original preference rule compares the
+  mean over repetitions for each sequence. The winner must score at
+  least as well on both sequences, score better on one, and lead by at
+  least two successes summed over trials. We also cap pairs per task
+  and filter them by repetition agreement and substantive code
+  differences. The main history dataset uses a higher mean editing
+  score across sequences to identify the preferred program.
+\end{enumerate}
+
+The original training collection generated 576 answers, selected 256
+programs for editing, and yielded 229 candidate pairs before final
+filtering. The main DPO run used 160 pairs across 28 tasks. The main
+history collection yielded 83 pairs, of which 74 preferred a program
+classified as using the copy design. A worked example of copying state
+before mutation appeared in three quarters of the writer's sampling
+prompts in that collection. The saved training pairs use the plain
+prompt. The evaluation protocol includes a distinct control that receives
+the example at generation time.
+
+\subsection{Training and controls}
+DPO trains the writer to favor the chosen completion relative to the
+rejected completion for the same prompt~\cite{rafailov2023}. The training
+loop uses QLoRA~\cite{dettmers2023} with 4-bit NF4 weights and rank-16
+adapters, allowing the original training to fit on a 12~GB RTX 5070.
+The main original-testbed writer used a learning rate of
+$2\times 10^{-5}$ and two epochs. The main history setting, called
+\emph{D}, adds a token-level negative log-likelihood (NLL) term for the
+chosen completion with weight~1, following the loss form used by
+Pang et al.~\cite{pang2024}
+\[
+  \mathcal{L} = \mathcal{L}_{\mathrm{DPO}}
+                + \mathcal{L}_{\mathrm{NLL}}(y_{\mathrm{chosen}}).
+\]
+Setting D uses a learning rate of $3\times 10^{-5}$ and three epochs.
+Development tasks guided these settings. The original-testbed controls
+were the original writer, a maintainability prompt, DPO on Radon
+Maintainability Index rankings, and supervised fine-tuning (SFT) on
+programs that passed the initial tests. The history correctness-only
+control used 83 passing programs from the same collection at D's learning
+rate and epoch count. It selected programs using initial correctness.
+
+\subsection{Outcomes and comparisons}
+We report initial pass rate over generated samples, and mean changes
+before first failure among edited, passing programs. Conditional editing
+comparisons use tasks with edited programs from the writers being compared.
+We also measure first-change and whole-sequence success. The project's
+\emph{per writer sample} statistic multiplies the initial pass fraction by
+the mean editing score among edited passing programs for each task. Because
+only distinct, capped passing programs are edited, this is a
+pass-rate-adjusted proxy for average progress per generated sample.
+Paired 95\% intervals resample tasks with 20,000 bootstrap draws. The
+intervals describe variation across tasks for the observed training seeds.
+
+\section{Results and Discussion}
+
+\subsection{Original suite}
+The five writers in Table~\ref{tab:original} had similar conditional
+editing progress on the 16 evaluation families. The editing-trained
+writer and correctness-only SFT both passed the initial tests more
+often than the original writer in the main comparison. The editing-trained
+writer's conditional gain over the original writer averaged $+0.03$
+changes across three training seeds ($-0.06$ to $+0.14$, paired 95\%
+interval).
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Main original-suite comparison. Editing metrics concern edited,
+initially passing programs. Initial pass rate concerns writer samples.
+The three-seed result is reported separately in the text.}
+\label{tab:original}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Writer & Changes (max.\ 3) & First & Whole & Initial pass \\
+\midrule
+Original & 1.43 & 67\% & 26\% & 58\% \\
+Maintainability prompt & 1.43 & 70\% & 25\% & 60\% \\
+Editing-outcome DPO & 1.45 & 71\% & 25\% & 64\% \\
+Radon-ranking DPO & 1.35 & 67\% & 23\% & 50\% \\
+Correctness-only SFT & 1.47 & 72\% & 25\% & 66\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The train-task variance decomposition attributed about 95\% of the
+variance of a trial score to trial-level variability and about 4\% to
+the starting program (rounded). Winners agreed across the two training
+sequences about 58\% of the time. A control trained on a known Radon
+ranking still recovered 81\% of held-out Radon preferences when trained
+on 627 pairs with comparable per-program score noise. Training on
+all 634 available editing pairs showed no clear improvement in held-out
+editing progress. These results suggest that the original tasks
+provided little recurring design signal under this protocol. Removing
+comments and docstrings produced little measured change.
+\repofile{docs/final_report.md}{Original results, Sections 4--6.}
+
+\subsection{History suite}
+On undo-focused tasks, setting D improved conditional editing progress
+over the original writer and correctness-only SFT for each of three
+seeds (Table~\ref{tab:history}). The shared comparisons use eight or nine
+of the ten evaluation families because some writers had no edited,
+passing program on individual tasks. In the seed-42 comparison, 42\%
+of D's samples passed the initial tests versus 64\% for the original
+writer. Across all ten tasks, the pass-rate-adjusted gains for seeds
+42, 43, and 44 were $+0.05$, $+0.19$, and $+0.14$ respectively. Only
+the seed-43 interval excluded zero for that measure. The difference matters
+for an application that uses the writer's output without screening it.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Paired gains in consecutive changes completed on eligible
+history-suite tasks. Brackets show paired 95\% task-bootstrap intervals.
+Each row uses the shared cohort for its seed.}
+\label{tab:history}
+\begin{tabular}{@{}lcll@{}}
+\toprule
+D seed & Shared tasks & Versus original & Versus correctness-only \\
+\midrule
+42 & 9 & $+0.24$ [$+0.10$, $+0.39$] & $+0.22$ [$+0.07$, $+0.40$] \\
+43 & 9 & $+0.43$ [$+0.20$, $+0.66$] & $+0.41$ [$+0.18$, $+0.66$] \\
+44 & 8 & $+0.45$ [$+0.23$, $+0.69$] & $+0.41$ [$+0.19$, $+0.66$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A second training round used pairs sampled from the first trained writer
+without a hint. Its conditional gains over the original writer ranged from
+$+0.56$ to $+0.64$ across three seeds. The Phi-4 editor also recorded
+conditional gains over the original writer~\cite{phi4}, averaging
+$+0.68$ [$+0.40$, $+1.06$] for the second round and $+0.28$ [$+0.20$,
+$+0.37$] for the first. Its pass-rate-adjusted comparison against the
+prompted writer was uncertain. Two fresh first-round collections gave
+smaller gains than the original. Pooling three collections gave $+0.17$
+changes [$+0.12$, $+0.22$] on eight shared tasks over three seeds.
+Adding initial-correctness pairs improved the pass-rate trade-off and
+reduced the conditional gain to $+0.06$ [$+0.01$, $+0.11$].
+\repofile{harness/results/hist2_eval.md}{History-suite evaluation.}
+
+\subsection{Failure case and controlled design example}
+Consider a cargo-hold operation that moves everything from one hold to
+another. If it calls public unload and load methods separately and the
+editor records undo in each method, one \texttt{undo()} may reverse only
+the last internal action. The expected output restores both holds
+and their order as they were before the whole move. In an early history
+pilot, only one of 92 trials added undo successfully.
+
+In a matched rewrite study, we edited different versions of the same
+correct starting program with matched seeds. A copy-on-write method
+works on a temporary copy of the state. A second variant publishes the
+new state through one method, \texttt{self.\_commit(new)}, after validation.
+This gives the editor a single place to save the previous state. In the
+80-program study, the matched comparison with copy-on-write alone gained
+$0.72$ changes [$+0.53$, $+0.89$]. On trials reaching undo, success rose
+from 25 of 155 to 121 of 156. Renaming the same method to
+\texttt{\_set\_state} retained most of the gain over copy-on-write
+($+0.64$ changes [$+0.41$, $+0.87$]).
+
+One saved trial makes the scoring concrete. For aquarium program
+\texttt{ddd51651b556}, both variants received undo followed by a capacity
+rule. The copy-on-write version passed its public checks but scored 19 of
+20 on the new hidden undo tests. Its undo implementation recorded a
+failed call, so the trial stopped with a score of zero. The commit-point
+version passed all 20 new undo tests and the preserved-behavior checks.
+It then scored 19 of 20 on the capacity tests because querying a tank
+that was not in use should have raised \texttt{KeyError}. Its trial score
+was one. \repodir{harness/results/counterfactual}{Saved trial records.}
+
+On held-out tasks, prompting the original writer with the commit-point
+example gained $1.10$ changes [$+0.45$, $+1.70$] over the copy example on
+five shared tasks. However, only 41 of 160 commit-hinted samples passed
+initial tests overall, and five of ten tasks had zero passing samples.
+Initial failures concentrated in methods that merge containers and
+remove the source. At seed 42, training on 69 matched commit-point pairs
+increased conditional progress by $+0.20$ changes [$+0.02$, $+0.40$]
+over the original writer on nine shared tasks. None of its 87 passing
+evaluation programs were classified as using the commit point. A separate
+SFT writer trained on 40 correct commit-point programs generated with the
+hint used that structure in none of its 158 evaluation samples. Its
+conditional gain was $+0.07$ changes [$-0.02$, $+0.16$]. Measuring both
+structure and behavior showed that the worked example carried the design
+more reliably than the training recipes tested here.
+\repofile{harness/results/commit_point_eval.md}{Commit-point evaluation.}
+
+\subsection{Winner-only supervised fine-tuning}
+To test the suggested imitation control, we trained one writer for three
+epochs at seed 42 on the chosen side of the 83 setting D pairs. These
+rows contain 29 distinct prompt and program combinations. We kept repeated
+winners at their original frequency and used only the completion
+likelihood loss.
+
+We chose two held-out history families before running the comparison.
+All 64 samples received initial checks, and all 54 planned editing
+sequences finished without infrastructure errors. The table shows mean
+consecutive changes for the selected passing programs, with an editing cap
+of eight distinct programs per writer and task.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Task & Initial pass (of 16) & Editing sequences & Mean changes \\
+\midrule
+Bike docks  & $9\to3$   & $16\to6$  & $0.000\to0.667$ \\
+Canal locks & $12\to11$ & $16\to16$ & $0.188\to0.125$ \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+Original writer $\to$ winner-only SFT. Each sequence contains three changes.
+\end{center}
+
+Averaging the two tasks equally, conditional editing progress rose from
+0.094 to 0.396 changes while initial correctness fell from 21 to 14 of
+32 samples. The editing gain was concentrated in bike docks, where the
+editor added undo on two of the three passing winner-only programs.
+Canal locks showed a small decline. No trial completed all three changes.
+The broader syntax check flagged copy operations in 12 of 32 winner-only
+programs and zero of 32 original programs. A stricter check for editing a
+copy and publishing it found zero such programs in either arm. These two
+families and one seed show a trade-off worth distinguishing from a
+head-to-head comparison with DPO+NLL, which would require running that
+writer under the same conditions. The team's full-roster chosen-program
+SFT comparison was still in progress at the evidence snapshot.
+
+\section{Changes to Goals}
+We kept the goal of learning from downstream edits and changed the
+testbed when the original experiment showed little reliable improvement.
+The original tasks often produced structurally similar programs and
+variable editor responses. The history suite added a feature that
+depends on how a program changes state. We added the likelihood term
+after plain DPO failed to move the writer toward copy designs on
+development tasks.
+
+The project did not establish a general benefit across unrelated
+maintenance tasks or eliminate the trade-off with initial correctness.
+Partial-credit scoring and an automatically generated worked example
+did not provide a clear replacement for the main history approach.
+The history experiment covers a small set of task families and uses a
+hand-written worked example to diversify part of the training collection.
+Consistent generation of the commit-point structure remains open.
+
+\section{Project Structure}
+The Git repository's \repofile{README.md}{user guide} describes
+installation, configuration, commands, and outputs. The main study runs
+are recorded through \href{\repo/commit/\snapshot}{commit
+\texttt{27147d6}}. The winner-only diagnostic is recorded separately in
+\path{harness/results/hist2_winner_sft.md}. Paths below are relative to
+the repository root.
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+Path & Purpose \\
+\midrule
+\path{harness/src/harness/} & Collection, parsing, scoring, sandboxed execution,
+storage, training, and evaluation. \\
+\path{harness/tasks/} & Specifications, change requests, tests, reference
+solutions, planted bugs, and split descriptions. \\
+\path{harness/data/} & Versioned preference pairs and SFT data with
+provenance manifests. \\
+\path{harness/configs/} & Writer, editor, task, and training settings. \\
+\path{harness/tests/} & Focused unit tests, fixture tests, and integration checks. \\
+\path{harness/scripts/} & Analysis, dataset preparation, and plotting tools. \\
+\path{harness/results/} & Result tables, figures, and saved diagnostics. \\
+\path{docs/} & Proposal, progress log, and technical report. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Deliverables}
+\begin{itemize}
+  \item Collection and evaluation harness with sandboxed execution,
+  checkpoint storage, and reproducible preference scoring.
+  \item Two \repodir{harness/tasks}{benchmark suites} comprising 90
+  families, with test cases, reference programs, and planted bugs.
+  \item \repodir{harness/data}{Versioned training datasets} with preference
+  pairs, correctness-only completions, and provenance manifests.
+  \item DPO, DPO+NLL, and SFT implementations, run configurations, and
+  serving instructions for trained writer adapters.
+  \item \repodir{harness/results}{Result reports}, figures, ablation
+  scripts, and \repodir{harness/results/counterfactual}{controlled
+  rewrite examples and trials}.
+  \item User documentation, component tests, and
+  \repofile{.github/workflows/tests.yml}{repository CI}.
+\end{itemize}
+
+\section{Testing/Validation}
+\textbf{Component tests.} The pytest suite contains focused tests for
+configuration, registry loading, storage, answer parsing, editor
+protocols, score aggregation, dataset manifests, training input handling,
+and analysis. These tests cover individual behaviors and failure paths
+with small fixtures.
+
+\textbf{Behavior and integration.} The task-validation command checks
+that references pass their intended tests and that planted-bug
+implementations fail the tests intended to catch them. Integration tests
+expose parsing, editing, and scoring to deterministic mock model
+responses. The Docker evaluation smoke exercises sandboxed execution
+and saved outputs. CI runs the suite and Docker evaluation smoke on
+pushes to \texttt{main} and on pull requests toward \texttt{main}.
+GPU training and full experimental runs use separate procedures.
+
+The suite checks descriptive headers and usage examples in the harness
+and includes focused cases for the copy-on-write and commit-point rewrites,
+chosen-program export, and writer comparison. The local Linux suite passed
+5,244 tests and skipped 60 optional or slow checks. The Docker evaluation
+smoke passed separately. The task validator passed all ten current
+held-out history families against references and planted bugs without
+invoking a model. A separate Torch-enabled run passed all 50 selected
+LoRA merge, chosen-program export, DPO, and SFT tests.
+
+\textbf{Experimental validation.} The harness uses private tests to
+evaluate both new and preserved behavior after each change. Training
+and evaluation tasks are split, and method comparisons use a fixed
+editor and budget. The main history comparison includes three training
+seeds, fresh pair collections, and a second editor. The controlled
+rewrites must pass the initial tests before their edits are compared.
+The \repofile{harness/data/README.md}{dataset guide} identifies the
+training inputs and the \repofile{docs/progress_report.md}{experiment log}
+records settings and decisions. The
+\repofile{docs/final_report.md}{extended technical report} documents
+historical task revisions required to read versioned caches and links
+the full result tables.
+
+\begingroup
+\raggedright
+\begin{thebibliography}{99}
+\setlength{\itemsep}{0pt}
+\bibitem{wang2025} Zhengren Wang et al.
+\emph{MaintainCoder: Maintainable Code Generation Under Dynamic Requirements}.
+NeurIPS, 2025. \href{https://arxiv.org/abs/2503.24260}{arXiv:2503.24260}.
+\bibitem{chen2026} Jialong Chen et al.
+\emph{SWE-CI: Evaluating Agent Capabilities in Maintaining Codebases via Continuous Integration}.
+2026. \href{https://arxiv.org/abs/2603.03823}{arXiv:2603.03823}.
+\bibitem{orlanski2026} Gabriel Orlanski et al.
+\emph{SlopCodeBench: Benchmarking How Coding Agents Degrade Over Long-Horizon Iterative Tasks}.
+2026. \href{https://arxiv.org/abs/2603.24755}{arXiv:2603.24755}.
+\bibitem{patel2026} Shaswat Patel et al.
+\emph{Is Agent Code Less Maintainable Than Human Code?}
+2026. \href{https://arxiv.org/abs/2606.21804}{arXiv:2606.21804}.
+\bibitem{cox2026} Bill Cox and CodeRhapsody.
+\href{https://www.coderhapsody.ai/docs/superhuman-architecture}{\emph{Training Superhuman Software Architects: A Proposal}}. 2026.
+\bibitem{classeval} FudanSELab. \href{https://github.com/FudanSELab/ClassEval}{\emph{ClassEval benchmark repository}}.
+\bibitem{exercism} Exercism. \href{https://github.com/exercism/python}{\emph{Exercism Python track repository}}.
+\bibitem{qwen7b} Qwen Team.
+\href{https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct}{\emph{Qwen2.5-Coder-7B-Instruct model card}}.
+\bibitem{qwen14b} Qwen Team.
+\href{https://huggingface.co/Qwen/Qwen2.5-Coder-14B-Instruct}{\emph{Qwen2.5-Coder-14B-Instruct model card}}.
+\bibitem{rafailov2023} Rafael Rafailov et al.
+\emph{Direct Preference Optimization: Your Language Model is Secretly a Reward Model}.
+NeurIPS, 2023. \href{https://arxiv.org/abs/2305.18290}{arXiv:2305.18290}.
+\bibitem{dettmers2023} Tim Dettmers et al.
+\emph{QLoRA: Efficient Finetuning of Quantized LLMs}.
+NeurIPS, 2023. \href{https://arxiv.org/abs/2305.14314}{arXiv:2305.14314}.
+\bibitem{pang2024} Richard Yuanzhe Pang et al.
+\emph{Iterative Reasoning Preference Optimization}.
+NeurIPS, 2024. \href{https://arxiv.org/abs/2404.19733}{arXiv:2404.19733}.
+\bibitem{phi4} Microsoft. \href{https://huggingface.co/microsoft/phi-4}{\emph{Phi-4 model card}}.
+\end{thebibliography}
+\endgroup
+\end{document}
