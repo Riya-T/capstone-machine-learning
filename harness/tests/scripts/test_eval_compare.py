@@ -129,7 +129,8 @@ def test_main_rejects_incompatible_runs_without_writing_a_report(
     configs = {"a.yaml": [result("t1")], "b.yaml": [result("t2")]}
     monkeypatch.setattr(eval_compare, "load_config", lambda path: configs[path.name])
     out = tmp_path / "comparison.md"
-    monkeypatch.setattr(sys, "argv", ["x", "--base", "a.yaml", "--other", "b.yaml", "--out", str(out)])
+    argv = ["x", "--base", "a.yaml", "--other", "b.yaml", "--out", str(out)]
+    monkeypatch.setattr(sys, "argv", argv)
     with pytest.raises(SystemExit) as raised:
         eval_compare.main()
     assert raised.value.code == 2

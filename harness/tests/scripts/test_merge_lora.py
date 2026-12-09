@@ -2,7 +2,7 @@
 tiny synthetic base model and adapter of a few small tensors (no real model).
 
 Usage:
-    uv run pytest tests/scripts/test_merge_lora.py
+    uv run --extra training pytest tests/scripts/test_merge_lora.py
 """
 
 import json
@@ -10,8 +10,11 @@ import sys
 
 import merge_lora
 import pytest
-import torch
-from safetensors.torch import load_file, save_file
+
+# The default suite runs without the optional training dependencies.
+torch = pytest.importorskip("torch")
+tensor_io = pytest.importorskip("safetensors.torch")
+load_file, save_file = tensor_io.load_file, tensor_io.save_file
 
 SHARD1 = "model-00001-of-00002.safetensors"
 SHARD2 = "model-00002-of-00002.safetensors"
