@@ -1,7 +1,6 @@
 # Training a Code Writer on Later-Edit Outcomes: A Controlled Study
 
-CMSC673 capstone, final report (draft of 2026-12-08). Runs still in
-progress are listed at the end of §7.10.
+CMSC673 capstone, final report (2026-12-10).
 
 ## Abstract
 
@@ -28,7 +27,9 @@ There, DPO with the chosen program's likelihood added gives a writer whose
 held-out programs the editor changes further, with all three seeds: +0.24,
 +0.43 and +0.45 changes against the original writer, and +0.22, +0.41 and
 +0.41 against fine-tuning on the same programs, at a cost of 11 to 22
-points of initial correctness. The original writer shown the example at
+points of initial correctness. Fine-tuning only on the programs the editor
+preferred does as well (+0.28 over the unselected programs, one seed), so
+the signal is in which programs the editor picks. The original writer shown the example at
 eval time does at least as well on programs that pass, but 81% of its
 samples fail. A second training round on the writer's own samples gains
 +0.56 to +0.64: level with the prompt on programs that pass, and ahead per
@@ -52,9 +53,12 @@ method, called last, takes undo from 2 of 142 trials to 121 of 156
 structure does the work, not the word. Training on pairs of these rewrites
 does not teach the structure (1 of 128 samples, even on the training
 prompts), nor does fine-tuning on 40 of the writer's own programs with it
-(0 of 158), but a worked example with it does: on held-out tasks the editor
+(0 of 158, and 0 of 127 on its training prompts), but a worked example with it does: on held-out tasks the editor
 then adds undo in 54 of 62 trials and gets 1.83 changes before the first
-failure, against 0.73 with our first example (+1.10, +0.45 to +1.70). The
+failure, against 0.73 with our first example (+1.10, +0.45 to +1.70).
+With Phi-4 as the editor, the commit point helps too, on the same programs
+(+0.38, +0.22 to +0.58) and on held-out tasks (+0.64, +0.01 to +1.20), so
+the effect belongs to the code, not to one editor. The
 cost is correctness: on half the held-out tasks none of those programs
 passes. We release the pipeline, tasks, every preference pair, the
 rewritten programs and every trial, the diagnostics and the controls.
@@ -99,7 +103,12 @@ Contributions:
    at a measured cost in initial correctness. The gain holds with a second
    editor from another model family, and on two fresh train collections at
    about half the size, steadily over three seeds when all three
-   collections are pooled.
+   collections are pooled. Fine-tuning only on the programs the editor
+   preferred gets the same gain at one seed.
+7. Controlled rewrites of the same train programs, one design property at
+   a time, that find the structure the editor rewards and test whether
+   pairs, the writer's own programs or a worked example teach it. The
+   structure's effect holds with a second editor from another family.
 
 ## 2. Related work
 
@@ -147,7 +156,7 @@ the splits are documented in `harness/tasks/FAMILIES.md`.
   the public checks it last ran, and replies with complete new files and
   either RUN_CHECKS or DONE; at most 8 turns, 32,000 tokens and 600 s per
   change. It never sees hidden tests. §7.6 repeats the history-suite
-  eval with a second editor, Phi-4.
+  eval with a second editor, Phi-4, and §7.10 the commit-point tests.
 - **Hardware:** one RTX 5070 (12 GB) under WSL2; sandboxed execution in
   Docker (1 CPU, 512 MB, no network, 60 s).
 - **Serving a trained writer:** the LoRA adapter is merged into the f16
@@ -715,6 +724,30 @@ far as the prompted copy programs. Per writer sample, it does better than
 the prompt with every seed, but clearly with only one, or averaged over
 the three. Whether training can go beyond what a prompt gives is the
 question of §7.4 and §7.5.
+
+**Imitating the editor's choices** (run last, seed 42 only, its tests
+fixed beforehand). D's NLL term is fine-tuning on its chosen programs, so
+a writer fine-tuned only on those, with the control's recipe and number of
+rows, is D without the preference term. The editor's choice shifts the
+programs: 74 of D's 83 chosen programs are copy designs, against 37 of the
+control's 83. On the 8 eval tasks where every writer has an edited
+program, this writer completes 0.63 changes before the first failure,
+against 0.33 for the original writer, 0.35 for the control and 0.59 for D
+at seed 42:
+
+| Difference (95% interval) | Changes before first failure | Per writer sample |
+|---|---|---|
+| Chosen programs − correctness-only (primary) | **+0.28 (+0.08 to +0.54)** | +0.08 (+0.01 to +0.16) |
+| Ours (seed 42) − chosen programs | −0.04 (−0.21 to +0.09) | −0.01 (−0.11 to +0.07) |
+| Chosen programs − original | +0.30 (+0.10 to +0.53) | +0.07 (+0.01 to +0.12) |
+
+It passes the initial tests more often than D (52% against 42%; the
+original writer 63%). Its programs are the least nested and most private
+of any writer so far (44% of trials, §7.8), and the line of §7.8 predicts
+its score from that share (0.62 against 0.63). So the editing outcomes
+work through which programs the writer imitates: fine-tuning on the
+program the editor got furthest on gives D's gain at this seed, and the
+rejected programs add nothing we can measure.
 
 ### 7.4 Foresight instead of a hint
 
@@ -1344,27 +1377,56 @@ on a copy, the 7B writer gets it wrong. So the design that makes code easy
 for the editor to change is one the writer can follow but not always write
 correctly.
 
+The gain on new tasks is not specific to the 14B editor. Phi-4, from
+another model family and never used in training, edited the same stored
+programs. With it, the commit hint's programs get 1.84 changes before
+the first failure, against 1.21 for the copy hint's: +0.64 (+0.01 to
++1.20, 5 tasks, the primary test fixed beforehand), and +0.32 (+0.02 to
++0.66) per writer sample over all 10 tasks. It adds undo in 50 of 60
+trials that reach it (the 14B: 54 of 62). The gain is smaller than the
+14B's because Phi-4 gets further on the copy hint's programs (1.21
+against 0.73); on the commit hint's it does as well (1.84 against 1.83).
+
+The same holds on the controlled rewrites. Phi-4 edited the original,
+copy and commit versions of 52 of the 80 train programs, with the same
+sequences and seeds, before the run stopped at the report deadline:
+
+| Version (52 programs) | Phi-4: changes before the first failure | Undo works, when reached | 14B: changes | Undo works, when reached |
+|---|---|---|---|---|
+| Original | 0.43 | 5 of 90 | 0.43 | 2 of 95 |
+| Copy-on-write | 0.97 | 45 of 96 | 0.68 | 17 of 102 |
+| Commit point | **1.36** | **71 of 96** | **1.43** | **83 of 103** |
+
+Commit − copy with Phi-4, the primary test fixed beforehand: +0.38 (+0.22
+to +0.58 over 15 tasks; 32 programs better, 10 worse, 10 tied; sign test
+p = 0.0009), half the 14B's +0.75 on the same programs. The save table
+says why. On the copy versions Phi-4 already saves the state after the
+checks and before the store, the place that works, in 59% of methods (the
+14B, on all 80 programs: 20%); with the commit point both editors do so in
+most (83% and 91%).
+So the commit point's effect belongs to the code, not to the editor that
+labelled it, and it helps most the editor that finds the right place
+least often by itself.
+
+An example restructured so that each check and change is a
+private helper on the copy, which composites can reuse before one commit,
+did not fix this: on the train tasks every one of its 256 samples has a
+commit point, but 25 pass, against 40 with the first commit hint, so by
+the gate fixed beforehand it was not evaluated.
+
 **The design stays in the prompt.** Can the writer learn the design from
 its own programs, where pairs of rewrites did not teach it? We fine-tuned
 it (the correctness-only recipe) on the 40 commit-point programs it wrote
 with the hint on the train tasks that pass the initial checks, each with
 the plain prompt. Without the hint it then writes a commit point in none
-of its 158 eval samples. It gains nothing over the original writer
+of its 158 eval samples, and in none of its 127 samples on the train tasks
+whose prompts it was trained on (dev tasks: 0 of 64). It gains nothing over the original writer
 (+0.07, −0.02 to +0.16, on programs that pass; 0.00 per writer sample),
 and passes the initial checks less often (51% against 64%). A little of
 the surface moved: 17% of its trials are on programs with all state
 private and no nesting (original: none), and undo works in 5 of 102. At
 this scale, neither pairs of rewrites nor the writer's own programs move
 the structure into the weights; only the worked example carries it.
-
-Still running, with their comparisons fixed beforehand
-(`docs/progress_report.md`): a writer fine-tuned only on the chosen program of each
-of D's 83 pairs (D without its preference term), to see whether the
-editor's preferences work through which programs are imitated or through
-the contrast with the rejected ones; the original, copy and commit versions and the commit
-hint's programs edited by Phi-4, to see whether the commit point helps an
-editor of another family; and seeds 43 and 44 of the writers above,
-the commit-pair writer included.
 
 ## 8. Discussion
 
@@ -1387,7 +1449,11 @@ difference:
   them that difference.
 
 Then the editing outcomes carry a preference that transfers to held-out
-tasks, and a matched control rules out imitating the programs. Two steps
+tasks, and a matched control rules out imitating the programs as sampled.
+Imitating only the programs the editor preferred does as well as DPO+NLL
+(§7.3, one seed): the preference works through the editor's choice of
+programs, not the contrast with the rejected ones, so fine-tuning on the
+editor's pick of each pair is enough. Two steps
 were needed beyond the original method. Plain DPO couldn't move the writer
 toward programs it would rarely write itself, and adding the NLL term
 could. Too much training made the writer adopt the preferred programs'
@@ -1442,7 +1508,10 @@ two properties together: the state is changed on a copy, and stored in
 one method, called last. Then it puts its save in the one place that
 works, and adds undo in 78% of trials, against 1% for the same programs
 as the writer wrote them. Neither property names undo, and the method's
-name does not matter.
+name does not matter. Nor is it one editor's habit: Phi-4, from another
+family, also does better with the commit point on the same programs. It
+gains less because it more often finds the right place on copy programs
+by itself.
 
 **Teaching a design.** Knowing the design that works did not make it
 trainable by our recipe. Pairs that differ only in it, the editor
@@ -1452,7 +1521,8 @@ chosen programs share at the surface: `copy.deepcopy` in getters, as the
 rule pairs moved the writer to underscores. DPO on matched pairs rewards
 the tokens that differ, and a structure spread over a whole class is not a
 few tokens. Plain fine-tuning on 40 of the writer's own commit-point
-programs did not teach it either (none in 158 samples). A worked example moved the writer at once, and on new tasks
+programs did not teach it either (none in 158 eval samples, nor in 127 on
+its own training prompts). A worked example moved the writer at once, and on new tasks
 the editor then adds undo to almost every program that passes. Its limit
 is the 7B writer's correctness on the composite methods the design asks it
 to write in one piece.
@@ -1531,16 +1601,21 @@ above 0.3.
     12 passing dev programs, where the rule asks for 20);
   - a per-sample gain over the prompt that comes from the pass rate, not
     from better programs. Its interval starts at 0 against the 32-sample
-    prompted control and includes 0 with the second editor.
+    prompted control and includes 0 with the second editor;
+  - one seed of the writer fine-tuned on the editor's chosen programs
+    (§7.3).
 - **The rewritten programs (§7.10) rest on:**
   - 80 train programs of 15 tasks, the original writer's, rewritten by
     code, so the versions are as alike as code can make them but not as
     varied as programs a writer would write;
-  - one editor so far (Phi-4 on the same versions is running);
+  - two editors, the 14B and Phi-4, and Phi-4 on 52 of the 80 programs
+    (its run stopped at the report deadline) and without the
+    inlined-and-private and setter versions;
   - a commit rewrite designed after reading the editor's answers on the
     copy versions (its labels and comparisons were fixed before its run);
-  - one seed of each writer trained on the rewrites so far (seeds 43 and
-    44 are running), and a commit hint that only one writer was given.
+  - one seed of each writer trained on the rewrites (seeds 43 and 44,
+    planned, were not run before this report's deadline), and a commit
+    hint that only one writer was given.
 
 ## 9. Conclusion
 
@@ -1560,7 +1635,10 @@ with an NLL term gives a writer whose held-out programs the editor
 changes further. With three training seeds, that is +0.24, +0.43 and
 +0.45 changes before the first failure against the original writer, and
 +0.22, +0.41 and +0.41 against fine-tuning on the same programs without
-the editing outcomes. The cost is 11 to 22 points of initial correctness. The worked example the
+the editing outcomes. The cost is 11 to 22 points of initial correctness.
+Fine-tuning only on the programs the editor preferred gives the same gain
+at one seed (+0.28 over the unselected programs) with a smaller cost, so
+the editing outcomes work by choosing which programs to imitate. The worked example the
 training samples were drawn with, given at eval time instead, does at
 least as well on programs that pass, but only through one design and with
 most of its samples failing. A second round of training on the writer's
@@ -1592,9 +1670,11 @@ editor's seed fixed, shows that inlining and private state are markers,
 not causes. What works is changing the state on a copy and storing it
 through one method, called last: the editor then adds undo in 121 of 156
 trials, against 2 of 142 for the same programs as written, whatever the
-method is called. A worked example carries that design to new tasks
-(+1.10 changes over our first example), and pairs of rewrites do not
-teach it.
+method is called. A second editor from another model family, Phi-4, also
+does better with it, on the same programs (+0.38) and on new tasks
+(+0.64), so the effect belongs to the code. A worked example carries that
+design to new tasks (+1.10 changes over our first example), and neither
+pairs of rewrites nor the writer's own programs teach it.
 
 ## Reproducibility and artifacts
 
@@ -1611,7 +1691,11 @@ teach it.
   §7.8, with `scripts/nesting_probe.py`, `scripts/undo_designs.py` and the
   probes' variants, trials and edited programs; `hist2_reflect.md` for
   §7.9, with `scripts/reflect_example.py`, `scripts/reflect_mechanism.py`
-  and `results/reflect/`); figures in
+  and `results/reflect/`; `counterfactual/` (every rewritten program, its
+  labels and the scripts that made them) and `commit_point_eval.md` for
+  §7.10, with `scripts/counterfactual_pairs.py`,
+  `scripts/copy_counterfactual.py`, `scripts/commit_counterfactual.py`,
+  `scripts/editor_counterfactual.py` and `scripts/chosen_programs.py`); figures in
   `harness/results/figures/` (`scripts/report_figures.py`, and
   `scripts/new_approach_figures.py` for the history-suite and partial-credit
   figures).

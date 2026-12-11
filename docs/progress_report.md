@@ -283,13 +283,17 @@ D's recipe on the pairs of all three collections is done too (finding 38):
 three seeds gain +0.17 over the base writer, no more than one fresh
 collection.
 
-**Correctness pairs added** (`/home/pc/run_all3c.sh`, unit `all3c`,
-planned in "Correctness pairs added" below, started 23:31 on 12-01). D's
-recipe on the 319 editing pairs plus 120 pairs of a passing over a failing
-program, with seeds 42, 43 and 44, then the eval. Each seed takes about 6
-to 7 hours: training (about 2.3 hours), export, and a 3- to 4-hour eval.
-The export's large temporary files go to D:, because E:, which holds the
-WSL disk, has only about 26 GB free.
+The correctness pairs (finding 39), the undo mechanism, the rewritten
+programs and the hints (findings 40 to 44), the hint distillation
+(finding 45), the writer
+fine-tuned on the editor's chosen programs (finding 46) and the second
+editor on the commit point (finding 47) are done too.
+
+**Nothing is running now** (2026-12-10). The last run stopped at 19:08 on
+12-10, after Phi-4 edited the commit-point versions. Seeds 43 and 44 of
+the counterfactual, copy-pair, commit-pair and chosen-program writers were
+dropped for the report deadline before they ran, so those writers have one
+seed each.
 
 ### Words used in the rest of this report
 
@@ -2946,6 +2950,177 @@ programs that pass goes with it.
   queue after the chosen-program SFT writer, tells whether it learned
   the design for the prompts it saw.
 
+### Restart and report deadline (2026-12-10, before the runs it changes)
+
+- **Stop.** Windows restarted at about 13:13 on 12-08, an hour into the
+  chosen-program SFT writer's eval (two tasks done), and took WSL and the
+  run down with it. Restarted 12-10 05:22; the collector resumes from the
+  stored samples and trials, so no result is redone or lost.
+- **Changed for the report deadline (the evening of 12-10), before any of
+  these runs:**
+  - The second editor's labels of the train programs ("Second editor on
+    the commit point", part B) stop at 19:00 on 12-10 instead of after up
+    to 14 hours. Programs are done one at a time with all three versions,
+    so Q1 to Q3 are on fewer programs, all complete; the reading rules
+    are unchanged.
+  - Seeds 43 and 44 (the counterfactual, rule-pair, copy-pair,
+    commit-pair and chosen-program writers) and the copy rule-pair writer
+    are not run. Every comparison of those sections is reported for seed
+    42 only, and says so.
+  - Unchanged and in this order: the chosen-program SFT writer's eval and
+    comparisons, the distilled writer's check, the helper hint (gate,
+    then eval), the commit hint edited by Phi-4 (part A).
+
+### Distilled writer on its own prompts: result (2026-12-10)
+
+- **Samples** (07:48 to 08:31, the plain prompt, up to the initial
+  checks; `commit_counterfactual.py designs`):
+
+  | Writer | Samples with a commit point | Passing programs | Of them commit point |
+  |---|---:|---:|---:|
+  | Distilled, train tasks | 0 of 127 | 61 | 0 |
+  | Distilled, dev tasks | 0 of 64 | 28 | 0 |
+  | Commit-pair writer, train tasks | 1 of 128 | 73 | 1 |
+  | Base writer, dev tasks | 0 of 64 | 30 | 0 |
+
+- **Reading, by the rule fixed beforehand.** None on either: 40
+  programs did not teach the design, not even for the 11 train tasks
+  whose prompts it was fine-tuned on. Like the commit-pair writer, it did
+  not learn the structure and fail to carry it over; it did not learn it.
+  Its pass rate on the train tasks is 61 of 127 (48%), and on the dev
+  tasks 28 of 64 against the base writer's 30.
+
+### Commit hint with helpers: gate (2026-12-10)
+
+- **Samples** (08:31 to 09:35; the base writer with the helper hint on
+  the 16 train tasks, 16 samples each, up to the initial checks):
+  256 of 256 have a commit point, and **25 pass** (10%), against 40 of
+  256 with the first commit hint. None pass on 6 tasks (study_groups,
+  bus_routes, seating_chart, trail_huts, ferry_decks, herb_drying),
+  against 5 with the first hint; at most 5 on any task (garden_beds).
+- **Gate fixed beforehand:** more than 40 passing and at least 90% with a
+  commit point. The second part holds, the first does not, so **the
+  gate fails** and the eval is skipped, as planned.
+- **Reading.** Private helpers on the copy keep the design in every
+  sample but make the programs less often correct, not more: building
+  the composite from helpers did not fix the method that moves everything
+  out of one container. The commit point's correctness cost stays a
+  limit of the 7B writer.
+
+### Second editor on the commit point: part A result (2026-12-10)
+
+- **Eval** (run 20261210T173505Z-e67b04, 09:35 to 11:48, 166 steps, no
+  infrastructure errors). Phi-4 edits the commit hint's stored eval
+  programs (41 passing, on 5 tasks) with its reply settings, the 4 eval
+  tasks' files from before c066f99.
+- **Comparisons fixed beforehand** (`hist2_seed_pool.py`, paired task
+  bootstrap; 5 tasks on programs that pass, 10 per writer sample):
+
+  | Comparison, both edited by Phi-4 | On programs that pass | Per writer sample |
+  |---|---|---|
+  | P1. Commit hint − copy hint (primary) | **+0.64 (+0.01 to +1.20)** | +0.32 (+0.02 to +0.66) |
+  | P2. Commit hint − base writer | +1.57 (+0.94 to +2.09) | +0.31 (−0.08 to +0.72) |
+  | The 14B editor, commit − copy hint (for reference) | +1.10 (+0.45 to +1.70) | +0.40 (+0.03 to +0.83) |
+
+  Means on programs that pass (5 tasks), Phi-4: base 0.28, copy hint
+  1.21, commit hint 1.84 (14B: 0.26, 0.73, 1.83). With Phi-4 the whole
+  sequence works on 44% of the commit hint's programs against 18% of the
+  copy hint's (+26 points, +6 to +45).
+- **Undo, when reached** (`reflect_mechanism.py`): Phi-4 adds it in 50 of
+  60 trials on the commit hint's programs (14B: 54 of 62), 19 of 54 on
+  the copy hint's (14B: 11 of 50) and 3 of 111 on the base writer's
+  (14B: 0 of 116). Both hints' programs are all not nested with private
+  state; the share line predicts 0.97 for both, and the commit hint gets
+  2.12 with Phi-4, far above it, as with the 14B.
+- **Reading, by the rule fixed beforehand.** P1's interval is above 0, so
+  on the writer's own programs on new tasks the commit point helps an
+  editor of another family too. The gain is smaller than with the 14B
+  (+0.64 against +1.10) because Phi-4 gets further on the copy hint's
+  programs (1.21 against 0.73), not less far on the commit hint's (1.84
+  against 1.83). The lower end of P1's interval is close to 0. Part B,
+  the same train programs, is below.
+
+### Second editor on the commit point: part B result (2026-12-10)
+
+- **Run** (`editor_counterfactual.py run`, 11:48 to 19:00, stopped by the
+  report deadline, no infrastructure errors). Phi-4 edited the original,
+  copy and commit versions of 52 of the 80 programs (15 tasks) on both
+  sequences before the stop, 312 trials
+  (`results/counterfactual/phi4_trials.jsonl`). Each program got all three
+  versions before the next, so every program counted is complete.
+- **Comparisons fixed beforehand** (`editor_counterfactual.py report`;
+  mean changes before the first failure per program, bootstrap over 15
+  tasks, exact sign test):
+
+  | Comparison, Phi-4 | Difference | Programs better / worse / tied | Sign test |
+  |---|---|---|---|
+  | Q1. Commit − copy (primary) | **+0.38 (+0.22 to +0.58)** | 32 / 10 / 10 | p = 0.0009 |
+  | Q2. Copy − original | +0.54 (+0.34 to +0.74) | 36 / 6 / 10 | p < 0.0001 |
+  | Q3. Commit − original | +0.92 (+0.74 to +1.11) | 45 / 0 / 7 | p < 0.0001 |
+  | The 14B on the same 52, commit − copy (for reference) | +0.75 (+0.52 to +0.95) | 39 / 3 / 10 | p < 0.0001 |
+
+  | Version | Phi-4 mean | Undo works, when reached | 14B mean (same 52) | Undo works, when reached |
+  |---|---:|---:|---:|---:|
+  | original | 0.43 | 5 of 90 | 0.43 | 2 of 95 |
+  | copy | 0.97 | 45 of 96 | 0.68 | 17 of 102 |
+  | commit | 1.36 | 71 of 96 | 1.43 | 83 of 103 |
+
+- **Where Phi-4 saves the state** (the save table, per public method that
+  works on a copy, in cached answers with an undo method): on copy
+  versions 59% after the checks and before the store, the place that
+  works (14B on all 80: 20%), 41% before a check that raises (14B: 63%)
+  and 0% after the store (14B: 17%); on commit versions 83% in the place
+  that works (14B: 91%), 8% before a check that raises (7%), 9% after the
+  store (2%).
+- **Reading, by the rule fixed beforehand.** Q1's interval is above 0, so
+  on the same programs the commit point helps an editor of another family
+  too: the effect belongs to the code, not to the 14B editor. It is about
+  half the 14B's gain (+0.38 against +0.75), for the reason seen in part
+  A: Phi-4 already puts the save in the right place on the copy versions
+  more often than the 14B (59% against 20%), so it gets further on them
+  (0.97 against 0.68), while on the commit versions the two editors end up
+  close (1.36 against 1.43). The commit point helps most the editor that
+  finds the right place least often by itself. 52 of the 80 programs,
+  because the run stopped at the deadline.
+
+### SFT on the editor's chosen programs: result (2026-12-10, seed 42)
+
+- **Training and eval.** 83 rows (29 distinct programs, 10 train tasks),
+  32 steps, final loss 0.055. Eval run 20261210T132352Z-aec465 (started
+  12-08 12:07, resumed after the restart, done 12-10 07:47), the 10 eval
+  tasks with the plain prompt and the 14B editor.
+- **Comparisons fixed beforehand** (`hist2_seed_pool.py`, paired task
+  bootstrap; 8 tasks on programs that pass, 10 per writer sample):
+
+  | Comparison | On programs that pass | Per writer sample |
+  |---|---|---|
+  | T1. Chosen − correctness-only SFT (primary) | **+0.28 (+0.08 to +0.54)** | +0.08 (+0.01 to +0.16) |
+  | T2. D − chosen (seed 42) | −0.04 (−0.21 to +0.09) | −0.01 (−0.11 to +0.07) |
+  | T3. Chosen − base | +0.30 (+0.10 to +0.53) | +0.07 (+0.01 to +0.12) |
+
+  Means on programs that pass: base 0.33, correctness-only SFT 0.35, D
+  0.59, chosen 0.63. The first change works in 45% of trials (base 33%,
+  +12 points, +1 to +25), and the whole sequence in 7% (base 0%, +7, +2
+  to +14).
+- **Pass rate.** 52% of samples pass the initial checks: 11 points below
+  the base writer (−29 to +5) and 10 above D (42%; −4 to +25).
+- **Designs** (`design_classes.py`, passing eval programs): 25 of 67 copy
+  (37%), 41 in place (61%), 1 log. D: 29 of 60 copy (48%); the
+  correctness-only writer 17 of 71 (24%); base 0 of 92. Its in-place
+  programs score 0.74 (D's 0.79, base 0.30).
+- **Mechanism** (`reflect_mechanism.py`): 44% of its trials are on
+  programs with no nesting and all state private, the most of any writer
+  so far (D 31%, correctness-only 11%, base 0%), and none on not-nested
+  programs with public state; undo works in 15 of 92 trials that reach
+  it (D 12 of 89). The line fitted to the 17 writers before it predicts
+  0.62 from that share; it gets 0.63.
+- **Reading, by the rule fixed beforehand.** T1 is above 0 and T2 is near
+  0: the editor's preferences work through which programs are imitated.
+  Fine-tuning on the preferred programs alone gets all of D's gain at
+  seed 42, with a pass rate between the base writer's and D's; the
+  rejected programs, through the preference term, add nothing measurable.
+  Seed 42 only (seeds 43 and 44 were dropped for the deadline, above).
+
 ## Findings so far
 
 1. **No method changes how far the editor gets.** The five methods are
@@ -3328,11 +3503,35 @@ programs that pass goes with it.
 45. **The design does not move from the prompt into the weights.**
     Fine-tuned on 40 of its own commit-point programs written with the
     hint, the writer writes a commit point in none of 158 eval samples
-    without it; it gains nothing over the base writer (+0.07, −0.02 to
+    without it, and in none of 127 on the train tasks whose prompts it was
+    trained on; it gains nothing over the base writer (+0.07, −0.02 to
     +0.16, on programs that pass; 0.00 per sample) and passes 12 points
     less often. With finding 43, neither its own programs nor pairs of
     rewrites taught the structure at this scale; only the worked example
     in the prompt carries it.
+46. **Imitating the editor's choices is enough.** Fine-tuned only on the
+    programs the editor preferred in D's 83 pairs, with the
+    correctness-only writer's recipe and number of rows, the writer gets
+    +0.28 (+0.08 to +0.54) over that writer on programs that pass and
+    +0.08 (+0.01 to +0.16) per sample, in the test fixed beforehand. D,
+    which also sees the rejected programs through the preference term,
+    gets no more (−0.04, −0.21 to +0.09). Its programs are the least
+    nested and most private of any writer (44% of trials), the share line
+    predicts its score (0.62 against 0.63), and it passes the initial
+    checks 10 points more often than D. Seed 42 only. With finding 2, the
+    preference signal is in which programs the editor picks, not in the
+    contrast with the ones it rejects.
+47. **The commit point helps an editor of another family too.** With
+    Phi-4 (Microsoft) as the editor, the commit versions of the same train
+    programs beat the copy versions by +0.38 (+0.22 to +0.58; 32 programs
+    better, 10 worse, 52 programs), and the commit hint's eval programs
+    beat the copy hint's by +0.64 (+0.01 to +1.20), both in tests fixed
+    beforehand. Both gains are smaller than the 14B's (+0.75 and +1.10)
+    because Phi-4 more often saves the state in the right place without
+    the commit point (59% of methods on the copy versions, against 20%);
+    with it, the two editors do about equally well. So the effect belongs
+    to the code, and it is largest for the editor that needs the help
+    most.
 
 - **Testbed (the main question):** the diagnostics say the current tasks
   cannot show an effect, because the editor's randomness swamps the

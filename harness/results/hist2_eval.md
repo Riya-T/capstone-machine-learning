@@ -639,3 +639,63 @@ samples (`Store.candidates(limit=...)`), so that config again gives the
 samples than they ask for are `evaluation_original.yaml` and
 `evaluation_maintainability.yaml` (1 sample each, a protocol that was
 not run), so no reported result changes.
+
+## SFT on the editor's chosen programs
+
+D's NLL term is supervised fine-tuning on its chosen programs. So a writer
+fine-tuned only on the chosen program of each of D's 83 pairs, with the
+correctness-only control's recipe and number of rows, is D without the
+preference term. It separates two ways the editor's preferences could
+work: which programs the writer imitates, or the contrast with the
+programs the editor rejected. The comparisons were fixed before the run
+(`docs/progress_report.md`, "SFT on the editor's chosen programs").
+
+- **Data:** `scripts/chosen_programs.py --pairs runs/rtx5070_pc/dpo/hist2_dpo.jsonl`,
+  83 rows, 29 distinct programs from 10 train tasks. 74 of the 83 are
+  copy designs (`design_classes.classify`), against 37 of the control's 83.
+- **Training:** `python -m harness.train_sft` with lr 3e-5, 3 epochs, seed
+  42: 32 steps, final loss 0.055.
+- **Config:** `configs/rtx5070_hist2_eval_hist2_chosen_sft.yaml` (the plain
+  prompt, the 14B editor; the 4 eval tasks use their files from before
+  c066f99).
+- **Run:** 20261210T132352Z-aec465 (started 12-08 12:07, stopped by a
+  Windows restart at about 13:13, resumed from the store on 12-10), no
+  infrastructure errors.
+- **Seeds:** 42 only. Seeds 43 and 44 were planned and dropped for the
+  report deadline, before they ran.
+- **Independent check:** `hist2_winner_sft.md` trains the same 83 rows
+  separately (another GPU) and edits two eval tasks: a gain on
+  bike_docks (0.00 to 0.67), none on canal_locks (0.19 to 0.13).
+
+| Comparison (`hist2_seed_pool.py`) | Programs that pass (8 tasks) | Per writer sample (10 tasks) |
+|---|---|---|
+| T1. Chosen − correctness-only (primary) | **+0.28 (+0.08 to +0.54)** | +0.08 (+0.01 to +0.16) |
+| T2. D seed 42 − chosen | −0.04 (−0.21 to +0.09) | −0.01 (−0.11 to +0.07) |
+| T3. Chosen − base | +0.30 (+0.10 to +0.53) | +0.07 (+0.01 to +0.12) |
+
+Means on programs that pass: base 0.33, correctness-only 0.35, D 0.59,
+chosen 0.63. Against the base writer (`eval_compare.py`), the first
+change works in 45% of trials against 33% (+12 points, +1 to +25), the
+whole sequence in 7% against 0% (+7, +2 to +14), and 52% of samples pass
+the initial checks against 63% (−11, −29 to +5). D at seed 42 passes 42%
+(chosen − D: +10, −4 to +25).
+
+| Writer | Passing eval programs: copy | in place | log | In-place mean score |
+|---|---:|---:|---:|---:|
+| Base | 0 of 92 | 92 | 0 | 0.30 |
+| Correctness-only | 17 of 71 | 54 | 0 | 0.33 |
+| Chosen | 25 of 67 | 41 | 1 | 0.74 |
+| D seed 42 | 29 of 60 | 31 | 0 | 0.79 |
+
+Mechanism (`reflect_mechanism.py`): 44% of the chosen writer's trials are
+on programs with no nesting and all state private (D 31%, correctness-only
+11%, base 0%), the most of any writer so far, and none on not-nested
+programs with public state. Undo works in 15 of 92 trials that reach it
+(D 12 of 89). The line fitted to the 17 writers of `undo_mechanism.md`
+predicts 0.62 from that share; it gets 0.63.
+
+**Reading, by the rule fixed beforehand:** T1 is above 0 and T2 is near 0,
+so the editor's preferences work through which programs are imitated.
+Fine-tuning on the editor's pick of each pair gets D's gain at this seed,
+and passes more often than D; the rejected programs add nothing we can
+measure.

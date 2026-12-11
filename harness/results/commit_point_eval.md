@@ -1,6 +1,6 @@
 # The commit point on the eval tasks
 
-History suite, 2026-12-07 and 08. The comparisons were fixed in
+History suite, 2026-12-07 to 10. The comparisons were fixed in
 `docs/progress_report.md` before each run ("Commit-pair writer and commit
 hint", "Commit-pair writer seed 42"). The commit point comes from the train-task labels in
 `counterfactual/` (final report §7.10). The same programs rewritten so that
@@ -24,8 +24,14 @@ against 25 of 155 for copy-on-write alone.
   trained on (1 of 128).
 - **Nor does the writer's own code.** Fine-tuned on 40 of its own
   commit-point programs (written with the hint on the train tasks), the
-  writer writes a commit point in none of its 158 eval samples, and gains
-  nothing (+0.07, −0.02 to +0.16; section 3).
+  writer writes a commit point in none of its 158 eval samples, nor in
+  any of 127 on the train tasks it was trained on, and gains nothing
+  (+0.07, −0.02 to +0.16; section 3).
+- **It is not one editor's habit.** With Phi-4, of another model family,
+  as the editor, the commit point helps on the same train programs (+0.38,
+  +0.22 to +0.58) and on the eval tasks (+0.64, +0.01 to +1.20), about
+  half as much as with the 14B, because Phi-4 does better on copy programs
+  by itself (section 5).
 
 All comparisons: paired task bootstrap (20,000 resamples, seed 20261105,
 `scripts/hist2_seed_pool.py`), on the programs that pass the initial checks
@@ -156,5 +162,111 @@ loss 0.12). Eval with the plain prompt: run 20261208T152347Z-72cc78
   0.37 against 0.44 predicted by the share line.
 
 By the reading fixed beforehand, the design so far only comes from the
-prompt. Its samples on its own train prompts and the dev tasks (whether it
-learned the design for the prompts it saw) are next in the queue.
+prompt.
+
+**On its own prompts** (planned after its first 6 eval samples, before any
+other result; "Distilled writer on its own prompts"). The distilled writer
+with the plain prompt, up to the initial checks
+(`configs/rtx5070_hist2_train_hist2_distill.yaml`, 8 samples on each of
+the 16 train tasks; `rtx5070_hist2_dev_hist2_distill.yaml`, 16 on each of
+the 4 dev tasks), designs by `commit_counterfactual.py designs`:
+
+| Writer | Samples with a commit point | Passing programs | Of them commit point |
+|---|---:|---:|---:|
+| Distilled, train tasks | 0 of 127 | 61 | 0 |
+| Distilled, dev tasks | 0 of 64 | 28 | 0 |
+| Commit-pair writer, train tasks | 1 of 128 | 73 | 1 |
+| Original writer, dev tasks | 0 of 64 | 30 | 0 |
+
+None on either, so by the reading fixed beforehand 40 programs did not
+teach the design, not even for the 11 train tasks whose prompts it was
+fine-tuned on.
+
+## 4. Commit hint with helpers
+
+Planned in `docs/progress_report.md` before the run ("Commit hint with
+helpers"). The commit hint's example restructured so that each check and
+change is a private helper on the copy (`_check`, `_put`, `_take_all`),
+and `put` and `move_all` are built from them on one copy before
+`self._commit(new)` (`configs/rtx5070_hist2_eval_hinted_commit2.yaml`).
+Gate on the 16 train tasks, 16 samples each, up to the initial checks
+(`configs/rtx5070_hist2_train_hinted_commit2.yaml`): it goes to the eval
+tasks only if more than 40 samples pass (the first commit hint's count)
+and at least 90% have a commit point.
+
+| Hint | Samples with a commit point | Passing | Tasks with none passing |
+|---|---:|---:|---:|
+| Commit | 255 of 256 | 40 | 5 |
+| Commit with helpers | 256 of 256 | 25 | 6 |
+
+The gate fails on correctness, so the eval was skipped. Helpers keep the
+design in every sample but do not make the composites correct.
+
+## 5. A second editor
+
+Planned in `docs/progress_report.md` before the run ("Second editor on the
+commit point"). Every result above uses one editor, Qwen2.5-Coder-14B, of
+the writer's own model family.
+
+**A. The commit hint's eval programs, edited by Phi-4.** The same stored
+programs as section 1, edited by Phi-4 (14B, Microsoft) with its reply
+settings (`configs/rtx5070_hist2_eval_hinted_commit_phi4.yaml`; run
+20261210T173505Z-e67b04, 166 steps, no infrastructure errors). The copy
+hint and the original writer had been edited by Phi-4 before.
+
+| Both edited by Phi-4 (fixed beforehand) | On programs that pass (5 tasks) | Per writer sample (10 tasks) |
+|---|---|---|
+| P1. Commit hint − copy hint (primary) | **+0.64 (+0.01 to +1.20)** | +0.32 (+0.02 to +0.66) |
+| P2. Commit hint − original | +1.57 (+0.94 to +2.09) | +0.31 (−0.08 to +0.72) |
+
+| Writer, 5 tasks | Changes before the first failure, Phi-4 | The 14B | Undo works when reached, Phi-4 | The 14B |
+|---|---:|---:|---:|---:|
+| Original | 0.28 | 0.26 | 3 of 111 | 0 of 116 |
+| Copy hint | 1.21 | 0.73 | 19 of 54 | 11 of 50 |
+| Commit hint | 1.84 | 1.83 | 50 of 60 | 54 of 62 |
+
+(Undo counts are over every task with passing programs.) P1 is above 0, so
+the commit point helps an editor of another family on new tasks too. The
+gain is smaller than the 14B's because Phi-4 does better on the copy
+hint's programs, not worse on the commit hint's.
+
+**B. The same train programs, edited by Phi-4.** The original, copy and
+commit versions of the programs in `counterfactual/`, edited by Phi-4 on
+the same sequences with the same seeds (`scripts/editor_counterfactual.py
+run`, `configs/rtx5070_hist_train_hints2_phi4.yaml`, its own label store;
+2026-12-10, 11:48 to 19:00, no infrastructure errors). Each program got
+all three versions before the next. The run stopped at the report
+deadline after 52 of the 80 programs (15 tasks, 312 trials,
+`counterfactual/phi4_trials.jsonl`).
+
+`editor_counterfactual.py report` (mean changes before the first failure
+per program, bootstrap over the 15 tasks, exact sign test):
+
+| Phi-4 (fixed beforehand) | Difference | Programs better / worse / tied | Sign test |
+|---|---|---|---|
+| Q1. Commit − copy (primary) | **+0.38 (+0.22 to +0.58)** | 32 / 10 / 10 | p = 0.0009 |
+| Q2. Copy − original | +0.54 (+0.34 to +0.74) | 36 / 6 / 10 | p < 0.0001 |
+| Q3. Commit − original | +0.92 (+0.74 to +1.11) | 45 / 0 / 7 | p < 0.0001 |
+| The 14B on the same 52: commit − copy | +0.75 (+0.52 to +0.95) | 39 / 3 / 10 | p < 0.0001 |
+
+| Version, 52 programs | Changes before the first failure, Phi-4 | The 14B | Undo works when reached, Phi-4 | The 14B |
+|---|---:|---:|---:|---:|
+| Original | 0.43 | 0.43 | 5 of 90 | 2 of 95 |
+| Copy | 0.97 | 0.68 | 45 of 96 | 17 of 102 |
+| Commit | 1.36 | 1.43 | 71 of 96 | 83 of 103 |
+
+Where Phi-4 saves the state, per public method that works on a copy, in
+its cached answers with an undo method (the 14B's, on all 80 programs, in
+brackets):
+
+| Version | Answers | Before a check that raises | After the checks, before the store | After the store | No save |
+|---|---:|---:|---:|---:|---:|
+| Copy | 94 | 41% (63%) | 59% (20%) | 0% (17%) | 0% |
+| Commit | 178 | 8% (7%) | 83% (91%) | 9% (2%) | 1% |
+
+Q1 is above 0, so on the same programs the commit point helps an editor
+of another family too: by the rule fixed beforehand, the effect belongs to
+the code. It is half the 14B's gain, for the same reason as in part A.
+Phi-4 already saves the state in the place that works on most copy
+methods (59%, against the 14B's 20%), so it gets further on the copy
+versions. With the commit point, the two editors do about equally well.

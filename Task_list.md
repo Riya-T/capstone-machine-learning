@@ -188,7 +188,7 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   nothing; copy-on-write lifts undo from 2 of 142 to 25 of 155 trials; the
   commit method lifts it to 121 of 156. `harness/results/counterfactual/`,
   final report §7.10.
-- [ ] **Commit point: name control, commit hint, commit-pair writer** —
+- [x] **Commit point: name control, commit hint, commit-pair writer** —
   The commit-pair writer gains +0.20 over the original writer (+0.02 to
   +0.40) but writes no commit points, even on its own training prompts
   (1 of 128). The commit hint gets undo in 54 of 62 eval trials and 1.83
@@ -198,19 +198,26 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
   the structure, not the name. Hint distillation done: fine-tuned on 40
   of its own commit-point programs, the writer writes none on the eval
   tasks (0 of 158) and gains nothing (+0.07, −0.02 to +0.16), so the
-  design stays in the prompt. Next: its check on its own prompts, the
-  helper hint, then the same versions and the commit hint edited by Phi-4 (progress report,
+  design stays in the prompt; on its own train prompts it writes none
+  either (0 of 127). Helper hint: failed its gate (25 of 256 train samples
+  pass, against 40), so not evaluated. Second editor done: with Phi-4 the
+  commit point helps on the same train programs (+0.38, +0.22 to +0.58,
+  52 of the 80 programs before the deadline) and on the eval tasks
+  (+0.64, +0.01 to +1.20), about half the 14B's gain, because Phi-4 does
+  better on copy programs by itself (progress report,
   "Commit-pair writer seed 42", "Commit hint", "Name control", "Hint
-  distillation", "Second editor on the commit point").
-- [ ] **SFT on the editor's chosen programs** — D without its preference
+  distillation", "Second editor on the commit point";
+  `harness/results/commit_point_eval.md`).
+- [x] **SFT on the editor's chosen programs** — D without its preference
   term: supervised fine-tuning on the chosen program of each of D's 83
-  pairs (74 of them copy designs), hist2_sft's recipe, compared with the
-  correctness-only writer (primary) and with D. Queued right after hint
-  distillation, seeds 43 and 44 later (progress report, "SFT on the
-  editor's chosen programs").
-- [ ] **Counterfactual writers, seeds 43 and 44** — Running after the
-  commit-point runs, the commit-pair writer included ("Commit-pair writer
-  seeds 43 and 44").
+  pairs (74 of them copy designs), hist2_sft's recipe. +0.28 over the
+  correctness-only writer (+0.08 to +0.54), and D gets no more (−0.04,
+  −0.21 to +0.09): the preferences work through which programs are
+  imitated. Seed 42 only (`harness/results/hist2_eval.md`, final report
+  §7.3).
+- [ ] **Counterfactual and chosen-program writers, seeds 43 and 44** —
+  Dropped for the report deadline (progress report, "Restart and report
+  deadline").
 - [x] **Plots** — `scripts/report_figures.py` draws the five methods, the
   variance split, the label-noise control and the held-out editing pairs
   into `harness/results/figures/` (PNG and SVG).
@@ -221,6 +228,6 @@ This is a  rough list of tasks we need to complete and is definitely subject to 
 - [x] **CI** — Run the CPU tests automatically on GitHub
   (`.github/workflows/tests.yml`).
 - [ ] **Release the adapters** — Publish the trained writer's adapters.
-- [ ] **Final report** — Research question, methods, results and limitations.
-  Draft: `docs/final_report.md`.
+- [x] **Final report** — Research question, methods, results and limitations:
+  `docs/final_report.md` (2026-12-10), course version in `docs/overleaf/`.
 - [ ] **Final presentation**

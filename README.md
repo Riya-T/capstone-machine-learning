@@ -60,7 +60,7 @@ It holds the core pipeline and DPO training.
 Matched evaluation orchestration and saved-only comparison reports are now available
 (see [Writer evaluation](harness/docs/evaluation.md)). Held-out results so far are
 in `harness/results/`; [docs/progress_report.md](docs/progress_report.md)
-summarizes the work, the findings and what is running. All
+summarizes the work and the findings. All
 paths from here on are relative to `harness/`.
 
 ### Quick start
@@ -334,8 +334,8 @@ the comment ablation ("Static-ranking baseline", "Correctness-only
 baseline" and "Comment ablation" below), and then the history suite and
 its follow-up experiments (`docs/final_report.md` §7). The one proposal
 item not applied to real results is the size-matching tool
-(`evaluation/matching.py`). What is running now is listed in
-`Task_list.md`.
+(`evaluation/matching.py`). Nothing is running now; `Task_list.md` lists
+what was done and what was dropped for the report deadline.
 
 The maintainability-focused prompt is in
 `prompts/writer_maintainable_v1.md`, with the team's collection config

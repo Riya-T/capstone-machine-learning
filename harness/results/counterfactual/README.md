@@ -23,6 +23,10 @@ Files:
   `commit_trials.jsonl`, `setter_trials.jsonl`: one row per program, version and sequence, with
   each change's status, its hidden tests and the score (changes done before
   the first failure).
+- `phi4_trials.jsonl`: the same rows with Phi-4 as the editor
+  (`scripts/editor_counterfactual.py`), for the original, copy and commit
+  versions of 52 of the 80 programs, all three versions on both sequences
+  (the run stopped at the report deadline).
 
 Reports, from `harness/scripts` (`PYTHONPATH=. ../.venv/bin/python`):
 
@@ -32,6 +36,9 @@ Reports, from `harness/scripts` (`PYTHONPATH=. ../.venv/bin/python`):
   answers (the save table reads the label store, which is not in git).
 - `copy_counterfactual.py report`, `counterfactual_pairs.py report`: the
   earlier stages.
+- `editor_counterfactual.py report`: Phi-4's three versions, Q1 (commit −
+  copy), Q2 (copy − original) and Q3 (commit − original), the 14B on the
+  same programs, and Phi-4's save table.
 - `counterfactual_figure.py`: `results/figures/counterfactual_versions.png`.
 
 On the 80 programs with all four versions, undo works when reached in 2 of

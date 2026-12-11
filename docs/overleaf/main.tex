@@ -33,9 +33,13 @@ seeds). We developed an undo-focused benchmark where starting designs
 had clearer effects. There, DPO with a chosen-program likelihood term
 increased editing progress on initially correct programs by $0.24$ to
 $0.45$ changes over the original writer across three seeds, while fewer
-generated programs passed the initial tests. A matched rewrite study
-identified a design that helped the editor add undo, but the writer rarely
-reproduced that design after training on those rewrites. The results
+generated programs passed the initial tests. Fine-tuning only on the
+programs the editor preferred matched that gain at one seed ($+0.28$
+changes over correctness-only fine-tuning), so the preferences act through
+which programs the writer imitates. A matched rewrite study
+identified a design that helped the editor add undo, also with a second
+editor from another model family, but the writer rarely reproduced that
+design after training on those rewrites. The results
 show conditional gains in the undo-suite comparisons and identify initial
 correctness and design transfer as separate challenges.
 \end{abstract}
@@ -252,7 +256,15 @@ This gives the editor a single place to save the previous state. In the
 $0.72$ changes [$+0.53$, $+0.89$]. On trials reaching undo, success rose
 from 25 of 155 to 121 of 156. Renaming the same method to
 \texttt{\_set\_state} retained most of the gain over copy-on-write
-($+0.64$ changes [$+0.41$, $+0.87$]).
+($+0.64$ changes [$+0.41$, $+0.87$]). A second editor from another model
+family, Phi-4, edited the original, copy-on-write and commit-point
+versions of 52 of the 80 programs before the report deadline. The commit
+point still gained $+0.38$ changes [$+0.22$, $+0.58$] over copy-on-write
+(32 programs better, 10 worse), about half the 14B editor's $+0.75$ on
+the same programs. Phi-4 already saved the state in the right place in
+59\% of copy-on-write methods, against 20\% for the 14B editor, so the
+effect belongs to the code rather than to one editor.
+\href{\repo/blob/main/harness/results/commit_point_eval.md}{Second-editor results.}
 
 One saved trial makes the scoring concrete. For aquarium program
 \texttt{ddd51651b556}, both variants received undo followed by a capacity
@@ -266,15 +278,21 @@ was one. \repodir{harness/results/counterfactual}{Saved trial records.}
 
 On held-out tasks, prompting the original writer with the commit-point
 example gained $1.10$ changes [$+0.45$, $+1.70$] over the copy example on
-five shared tasks. However, only 41 of 160 commit-hinted samples passed
+five shared tasks. With Phi-4 editing the same programs the gain was
+$+0.64$ [$+0.01$, $+1.20$], smaller because Phi-4 did better on the copy
+programs, and undo succeeded in 50 of 60 reached trials. However, only 41 of 160 commit-hinted samples passed
 initial tests overall, and five of ten tasks had zero passing samples.
 Initial failures concentrated in methods that merge containers and
-remove the source. At seed 42, training on 69 matched commit-point pairs
+remove the source. A variant example that built those methods from
+private helpers on the copy kept the commit point in all 256
+training-family samples but passed fewer of them (25 against 40), so it
+was not evaluated. At seed 42, training on 69 matched commit-point pairs
 increased conditional progress by $+0.20$ changes [$+0.02$, $+0.40$]
 over the original writer on nine shared tasks. None of its 87 passing
 evaluation programs were classified as using the commit point. A separate
 SFT writer trained on 40 correct commit-point programs generated with the
-hint used that structure in none of its 158 evaluation samples. Its
+hint used that structure in none of its 158 evaluation samples, nor in
+any of its 127 samples on the training families whose prompts it saw. Its
 conditional gain was $+0.07$ changes [$-0.02$, $+0.16$]. Measuring both
 structure and behavior showed that the worked example carried the design
 more reliably than the training recipes tested here.
@@ -318,8 +336,24 @@ programs and zero of 32 original programs. A stricter check for editing a
 copy and publishing it found zero such programs in either arm. These two
 families and one seed show a trade-off worth distinguishing from a
 head-to-head comparison with DPO+NLL, which would require running that
-writer under the same conditions. The team's full-roster chosen-program
-SFT comparison was still in progress at the evidence snapshot.
+writer under the same conditions.
+
+The team's full-roster run of the same recipe (all ten held-out families,
+the evaluation settings of the history-suite table above, comparisons
+fixed before the run) makes that
+comparison at seed 42. On the eight families where every writer has an
+edited program, the chosen-program writer completed 0.63 changes before
+the first failure, against 0.35 for the correctness-only control
+($+0.28$ [$+0.08$, $+0.54$], the primary test), 0.33 for the original
+writer and 0.59 for DPO+NLL (DPO+NLL minus chosen-program SFT: $-0.04$
+[$-0.21$, $+0.09$]). Per writer sample, counting failing samples as zero,
+it gained $+0.08$ [$+0.01$, $+0.16$] over the control. It passed the
+initial tests in 52\% of samples, against 42\% for DPO+NLL and 63\% for
+the original writer. So the editor's preferences act through which
+programs the writer imitates; at this seed the contrast with the rejected
+programs added nothing measurable.
+\href{\repo/blob/main/harness/results/hist2_eval.md}{Full-roster
+chosen-program results.}
 
 \section{Changes to Goals}
 We kept the goal of learning from downstream edits and changed the
